@@ -20,12 +20,17 @@ def serverPlaylistUsers() -> List[UserInfo]:
 
 users = serverPlaylistUsers()
 
+serverPlaylistName = "{}{}".format(os.environ["SERVER_PLAYLIST"], os.environ["PLAYLIST_SUFFIX"])
+
+if len(users) == 0:
+    print("0 users on this server have signed up for the '{}' playlist. Nothing to do here.".format(serverPlaylistName))
+    sys.exit(0)
+
 ServerPlaylistSongCount = 100
 alchemySongAmount = int(0.2 * ServerPlaylistSongCount)
 normalSongAmount = ServerPlaylistSongCount - alchemySongAmount
 songsPerUser = int(normalSongAmount / 2)
 
-serverPlaylistName = "{}{}".format(os.environ["SERVER_PLAYLIST"], os.environ["PLAYLIST_SUFFIX"])
 maxAge = 84600
 currentTimeStamp = int(datetime.now().timestamp())
 
@@ -67,9 +72,6 @@ familyLimits = {
     "sameAlbumLimit": 3,
     "sameArtistLimit": 5
 }
-if len(users) == 0:
-    print("0 users on this server have signed up for the '{}' playlist. Nothing to do here.".format(serverPlaylistName))
-    sys.exit(0)
     
 for userInfo in users:
     userSongs = []
