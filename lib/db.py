@@ -192,39 +192,9 @@ def select(query:str, datatuple:tuple, tableName:str, verbose:bool=False) -> lis
         r = cur.execute(query, datatuple)
         try:
             resultsList = r.fetchall()
-            tableSchema = {}
-            if verbose:
-                print("Building table scheme by getting all column names")
-            try:
-                tableSchemaR = cur.execute("PRAGMA table_info({})".format(tableName))
-                tableSchemaTup = tableSchemaR.fetchall()
-                # maps the column index to its name
-                for i in tableSchemaTup:
-                    tableSchema[int(i[0])] = i[1]
-                if verbose:
-                    print("{} schema: {}".format(tableName, json.dumps(tableSchema)))
-            except Exception as e:
-                print("Couldn't build schema for {}".format(tableName))
-                if verbose:
-                    print("{}".format(e))
-            try:
-                if verbose:
-                    print("{} schema: {}".format(tableName, json.dumps(tableSchema)))
-                for result in resultsList:
-                    if verbose:
-                        print("{}".format('|'.join(map(str, result))))
-                    # uses the mapping from above to build a dictionary out of tuple results
-                    rd = {}
-                    i = 0
-                    for column in result:
-                        rd[tableSchema[i]] = column
-                        i = i + 1
-                    results.append(rd)
-            except Exception as e:
-                print("Couldn't build results dictionary for {}".format(query))
-                if verbose:
-                    print("{}".format(e))
-                    
+            columnNames = [col[0] for col in cur.description]
+            for result in resultsList:
+                results.append(dict(zip(columnNames, result)))
         except Exception as e:
             if verbose:
                 print("tried to run {}".format(query))
