@@ -114,10 +114,7 @@ def instantPlaylist(query:str, limit:int) -> list:
         cookies = auth(user=os.environ['AUDIOMUSE_USER'], pw=os.environ['AUDIOMUSE_PW'], host=host)
     body = {
         "userInput": query,
-        "ai_provider": "OLLAMA",
-        "ai_model": "{}".format(os.environ['OLLAMA_MODEL']),
-        "n": limit,
-        "ollama_server_url": "{}/api/generate".format(os.environ['OLLAMA_HOST'])
+        "n": limit
     }
     url = "{}{}".format(host, path)
     r = requests.post(url=url, headers=headers, cookies=cookies, json=body)

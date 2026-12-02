@@ -156,7 +156,11 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
     usedSourceBands.append(artistId)
     searchTerm = "{} and similar sounding artists".format(artist)
     playlistName = "{} and Friends{}".format(artist, playlistSuffix)
-    audiomuseSongs = audiomuse.instantPlaylist(query=searchTerm, limit=tapeSongLimit)
+    try:
+        audiomuseSongs = audiomuse.instantPlaylist(query=searchTerm, limit=tapeSongLimit)
+    except Exception as e:
+        print("Error getting instantPlaylist\n{}".format(e))
+        audiomuseSongs = []
     tapeSongs = []
     for song in audiomuseSongs:
         # Respect the user's bans
@@ -185,6 +189,20 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                 artistsUsed.append(artist["Id"])
             tapeSongs.append(jellyfinItem)
     if len(tapeSongs) < int(0.75 * limit):
+        if len(tapeSongs) == 0:
+            # I can't extend an empty list, so if instantPlaylist didn't work or only returned banned songs then I'll just grab two random songs from the selected artist.
+            extraParams = {
+                "includeItemTypes": "Audio",
+                "artistIds": [artistId],
+                "isFavorite": True
+            }
+            favsByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
+            if len(favsByArtist) > 0:
+                tapeSongs = random.sample(favsByArtist["Items"], 2)
+            else:
+                extraParams["isFavorite"] = False
+                allByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
+                tapeSongs = random.sample(allByArtist["Items"], 2)
         tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, limit=limit)
     random.shuffle(tapeSongs)
     return {"playlistName": playlistName, "tapeSongs": tapeSongs}
