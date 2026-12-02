@@ -1,3 +1,4 @@
+import sys
 from lib import common, db, jellyfin
 
 lyricsCache = {}
@@ -6,8 +7,12 @@ currentyricsCacheRaw = db.select(query=lyricsCacheQ, datatuple=(), tableName="Ly
 for row in currentyricsCacheRaw:
     lyricsCache[row["id"]] = row["text"]
 
-
-user = common.getUsers()[0]
+users = common.getUsers()
+if len(users) > 0:
+    user = users[0]
+else:
+    print("So far nobody has signed up. At least one user needs to sign up before the cache can be populated.")
+    sys.exit(1)
   
 morePages = True
 startIndex = 0
