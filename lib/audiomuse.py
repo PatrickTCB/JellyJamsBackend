@@ -120,7 +120,7 @@ def instantPlaylist(query:str, limit:int) -> list:
         "ollama_server_url": "{}/api/generate".format(os.environ['OLLAMA_HOST'])
     }
     url = "{}{}".format(host, path)
-    r = requests.post(url=url, headers=headers, json=body)
+    r = requests.post(url=url, headers=headers, cookies=cookies, json=body)
     resp = str(r.text.split("\n")[-3]).replace("data: ", "")
     if r.status_code != 200:
         print("ERROR: audiomuse response {}\n{}".format(r.status_code, r.text))
