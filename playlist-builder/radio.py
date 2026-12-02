@@ -370,7 +370,7 @@ for user in users:
             if len(tapeSongs) == 0:
                 tapeSongs = recentsToAlchemy(user=user, userBans=userBans, userLimits=userLimits, limit=tapeSongLimit)
                 if len(tapeSongs) > 0:
-                    playlistName = "{} Alchemy{}".format(tapeSongs[0]["AlbumArtist"], playlistSuffix)
+                    playlistName = "{} Alchemy{}".format(tapeSongs[0].get("AlbumArtist", "Mystery"), playlistSuffix)
             if len(tapeSongs) > 0:
                 # At this point, the tapeSongs list has the songs we need
                 # and the playlist has a name.
