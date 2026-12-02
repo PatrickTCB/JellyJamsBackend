@@ -185,18 +185,6 @@ alchemySongsAdded = 0
 for song in alchemySongs:
     allowed = True
     jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
-    songIds = []
-    songIds.append(jellyfinItem["Id"])
-    songIds.append(jellyfinItem["AlbumId"])
-    for genre in jellyfinItem.get("GenreItems", []):
-        songIds.append(genre["Id"])
-    for artist in jellyfinItem["ArtistItems"]:
-        songIds.append(artist["Id"])
-    for albumArtist in jellyfinItem["AlbumArtists"]:
-        songIds.append(albumArtist["Id"])
-    if any(item in songIds for item in userBans):
-        print("{} isn't allowed in lists for {}.".format(jellyfinItem["Name"], userInfo.name))
-        allowed = False
     if albumsUsed.count(jellyfinItem["Album"]) >= familyLimits["sameAlbumLimit"]:
         allowed = False
     for artist in jellyfinItem["Artists"]:
