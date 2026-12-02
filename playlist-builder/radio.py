@@ -197,7 +197,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                 "isFavorite": True
             }
             favsByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
-            if len(favsByArtist["Items"]) > 0:
+            if len(favsByArtist["Items"]) > 1:
                 tapeSongs = random.sample(favsByArtist["Items"], 2)
             else:
                 extraParams["isFavorite"] = False
