@@ -117,7 +117,7 @@ def instantPlaylist(query:str, limit:int) -> list:
         "ai_provider": "OLLAMA",
         "ai_model": "flint:latest",
         "n": limit,
-        "ollama_server_url": "https://ollama.aseriesoftubes.net/api/generate"
+        "ollama_server_url": "{}/api/generate".format(host)
     }
     url = "{}{}".format(host, path)
     r = requests.post(url=url, headers=headers, json=body)
