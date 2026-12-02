@@ -151,6 +151,8 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                 candidateArtists.append(artist["Name"])
                 if artist["Name"] not in artistNameToID.keys():
                     artistNameToID[artist["Name"]] = artist["Id"]
+    if len(candidateArtists) == 0:
+        return {"playlistName": ":(", "tapeSongs": tapeSongs}
     artist = Counter(candidateArtists).most_common(1)[0][0]
     artistId = artistNameToID[artist]
     usedSourceBands.append(artistId)
@@ -338,7 +340,7 @@ for user in users:
             tapeMethod = random.randint(1, 3)
             print("Starting tape {} for {} using method {}.".format(tapesMade, user.name, tapeMethod))
             tapeSongs = []
-            playlistName = "Mixtape {}{}".format(tapeCount, playlistSuffix)
+            playlistName = "Mixtape {}{}".format(tapesMade, playlistSuffix)
             if tapeMethod == 1:
                 # Method 1 - Take a journey from one song to another
                 tapeSongs = journeyPlaylist(user=user, recents=recents, userBans=userBans, usedSourceBands=usedSourceBands, limit=tapeSongLimit, userLimits=userLimits)
@@ -367,7 +369,8 @@ for user in users:
             # This is a fallback option. But it's also deliberately called with tapeMethod 3
             if len(tapeSongs) == 0:
                 tapeSongs = recentsToAlchemy(user=user, userBans=userBans, userLimits=userLimits, limit=tapeSongLimit)
-                playlistName = "{} Alchemy{}".format(tapeSongs[0]["AlbumArtist"], playlistSuffix)
+                if len(tapeSongs) > 0:
+                    playlistName = "{} Alchemy{}".format(tapeSongs[0]["AlbumArtist"], playlistSuffix)
             if len(tapeSongs) > 0:
                 # At this point, the tapeSongs list has the songs we need
                 # and the playlist has a name.
