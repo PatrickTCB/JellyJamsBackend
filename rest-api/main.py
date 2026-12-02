@@ -137,7 +137,7 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
     pass
 
 def deleteUser(userID:str, userName:str, userToken:str, jellyfinHost:str):
-    q = "DELETE FROM Users WHERE id = ? AND AND token = ? AND jellyfinHost = ?"
+    q = "DELETE FROM Users WHERE id = ? AND token = ? AND jellyfinHost = ?"
     d = (userID,userToken,jellyfinHost)
     db.delete(query=q, datatuple=d, tableName="Users")
     # Delete from other tables
