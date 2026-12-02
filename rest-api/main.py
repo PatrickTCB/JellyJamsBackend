@@ -780,7 +780,7 @@ async def text_to_tunes(request:Request, userID:str, query:str, limit:int=50) ->
             alchemySongIDs.append(song["item_id"])
     r = ExtendedQueue()
     r.NewTrackIDs = alchemySongIDs
-    r.Count = len(alchemySongs)
+    r.Count = len(alchemySongIDs)
     print("Got {} songs for the query '{}'.".format(len(alchemySongs), query))
     return r
 
