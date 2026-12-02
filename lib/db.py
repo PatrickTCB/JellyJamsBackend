@@ -44,7 +44,7 @@ def create(useExisting:bool=False, verbose:bool=False):
     con.close()
     return dbname
 
-def table(tableName:bool, tableColumns:list[str], verbose:bool=False):
+def table(tableName:str, tableColumns:list[str], verbose:bool=False):
     dbname="/data/jellyjams-server.db"
     con = sqlcipher3.connect(dbname)
     con.execute("PRAGMA key='{}'".format(os.environ['DB_PW']))
