@@ -14,6 +14,7 @@ services:
       - AUDIOMUSE_PW=${AUDIOMUSE_PW}
       - AUDIOMUSE_API_KEY=${AUDIOMUSE_API_KEY}
       - AUDIOMUSE_HOST=${AUDIOMUSE_HOST}
+      - OLLAMA_HOST=${OLLAMA_HOST}
     volumes:
       - ${SHARED_DATA}:/data
   rest-api:
