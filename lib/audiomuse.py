@@ -115,7 +115,7 @@ def instantPlaylist(query:str, limit:int) -> list:
     body = {
         "userInput": query,
         "ai_provider": "OLLAMA",
-        "ai_model": "flint:latest",
+        "ai_model": "{}".format(os.environ['OLLAMA_MODEL']),
         "n": limit,
         "ollama_server_url": "{}/api/generate".format(os.environ['OLLAMA_HOST'])
     }
