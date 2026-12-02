@@ -102,6 +102,7 @@ for playlist in playlists:
                             allowed = False
                     except Exception as e:
                         print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
+                        allowed = False
                     if allowed:
                         albumsUsed.append(song["Album"])
                         for artist in song["Artists"]:
@@ -148,6 +149,7 @@ for playlist in playlists:
                         allowed = False
                 except Exception as e:
                     print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
+                    allowed = False
                 if allowed:
                     albumsUsed.append(song["Album"])
                     for artist in song["Artists"]:
