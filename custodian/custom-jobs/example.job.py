@@ -59,5 +59,6 @@ for user in users:
             print(e)
             newUserPlaylists = {"Items": []}
         newPlaylistHash = hashlib.md5(json.dumps(newUserPlaylists).encode("utf-8")).hexdigest()
+        savePlaylistHash(userID=user.id, jobName=jobName, hash=newPlaylistHash)
         print("Saved hash of the playlists as they are now, at the end of {}".format(jobName))
 print("All done my custom work.")
