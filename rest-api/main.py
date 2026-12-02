@@ -137,8 +137,8 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
     pass
 
 def deleteUser(userID:str, userName:str, userToken:str, jellyfinHost:str):
-    q = "DELETE FROM Users WHERE id = ? AND name = ? AND token = ? AND jellyfinHost = ?"
-    d = (userID,userName,userToken,jellyfinHost)
+    q = "DELETE FROM Users WHERE id = ? AND AND token = ? AND jellyfinHost = ?"
+    d = (userID,userToken,jellyfinHost)
     db.delete(query=q, datatuple=d, tableName="Users")
     # Delete from other tables
     tables = ["ServerPlaylist", "Bans", "Playlists", "PlaylistBuilds", "userLimits"]
@@ -253,7 +253,7 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
         }
         otherAlbums = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=extraParams)
         foundCurrent = False
-        print("Found {} total albums by {}".format(len(otherAlbums["Items"]), albumInfo["AlbumArtist"]))
+        print("Found {} total albums by {}".format(len(otherAlbums["Items"]), albumInfo.get("AlbumArtist", "unknown artist")))
         for album in otherAlbums["Items"]:
             # Check to see if I found the current one yet
             if foundCurrent:
@@ -274,7 +274,8 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
             # At this point in the code path, there is no valid "next"
             # album by this artist. So I'll get a random album from 
             # a similar artist
-            similarArtists = audiomuse.similarArtists(artistName=albumInfo["AlbumArtist"], numberOfArtists=10)
+            if "AlbumArtist" in albumInfo.keys():
+                similarArtists = audiomuse.similarArtists(artistName=albumInfo["AlbumArtist"], numberOfArtists=10)
         except Exception as e:
             print("Couldn't get similar artists from audiomuse. I'll try getting them from Jellyfin.")
         if len(similarArtists) == 0:
