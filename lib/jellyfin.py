@@ -130,6 +130,8 @@ def recentPlays(host:str, token:str, userID:str, limit:int=100, includePartial:b
         print("Got {} recent play events".format(len(playList)))
     for r in playList:
         i = item(host=host, token=token, userID=userID, itemID=r["ItemId"], verbose=verbose)
+        if "RunTimeTicks" not in i.keys():
+            i["RunTimeTicks"] = 10000000
         songLength = int(i["RunTimeTicks"] / 10000000)
         playbackProgress = int((int(r["PlayDuration"]) / songLength) * 100)
         if playbackProgress >= 80:
@@ -179,6 +181,8 @@ def songLastPlay(host:str, token:str, userID:str, itemId:str, verbose:bool=False
         print("Got {} recent play events".format(len(playList)))
     for r in playList:
         i = item(host=host, token=token, userID=userID, itemID=r["ItemId"], verbose=verbose)
+        if "RunTimeTicks" not in i.keys():
+            i["RunTimeTicks"] = 10000000
         songLength = int(i["RunTimeTicks"] / 10000000)
         playbackProgress = int((int(r["PlayDuration"]) / songLength) * 100)
         if playbackProgress >= 80:
@@ -224,6 +228,8 @@ def songPlayCount(host:str, token:str, userID:str, itemId:str, includePartial:bo
         print("Got {} recent play events".format(len(playList)))
     for r in playList:
         i = item(host=host, token=token, userID=userID, itemID=r["ItemId"], verbose=verbose)
+        if "RunTimeTicks" not in i.keys():
+            i["RunTimeTicks"] = 10000000
         songLength = int(i["RunTimeTicks"] / 10000000)
         playbackProgress = int((int(r["PlayDuration"]) / songLength) * 100)
         if playbackProgress >= 80 or includePartial:
@@ -283,7 +289,7 @@ def getPlaylistBySearch(host:str, token:str, userID:str, playlistName:str, limit
     jPath = "/Items"
     params = {
         "userId": userID,
-        "limit": "".format(limit),
+        "limit": "{}".format(limit),
         "recursive": "true",
         "searchTerm": playlistName,
         "includeItemTypes": "Playlist",
