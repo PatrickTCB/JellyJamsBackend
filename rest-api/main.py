@@ -110,10 +110,12 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
     qcStart(userID=userID, userName=userName, code=code, host=host)
     retry = True
     checkStart = int(time.time())
+    readyToAuth = False
     while retry:
         check = jellyfin.quickConnectCheck(host=host, secret=secret)
         if check["Authenticated"]:
             print("Authentication worked.")
+            readyToAuth = True
             retry = False
         if check["Expired"]:
             print("Code {} expired before {} did the dance in Quick Connect.".format(code, userName))
@@ -127,10 +129,10 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
             retry = False
             qcDone(userID=userID)
             pass
-            
-    auth = jellyfin.quickConnectAuthorize(host=host, secret=secret, userID=userID)
-    print("Saving authentication info for {}".format(auth["User"]["Name"]))
-    saveUserInfo(userID=auth["User"]["Id"], userName=auth["User"]["Name"], userToken=auth["AccessToken"], jellyfinHost=host)
+    if readyToAuth:
+        auth = jellyfin.quickConnectAuthorize(host=host, secret=secret, userID=userID)
+        print("Saving authentication info for {}".format(auth["User"]["Name"]))
+        saveUserInfo(userID=auth["User"]["Id"], userName=auth["User"]["Name"], userToken=auth["AccessToken"], jellyfinHost=host)
     qcDone(userID=userID)
     pass
 
