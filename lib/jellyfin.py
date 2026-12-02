@@ -23,13 +23,17 @@ def quickConnectCheck(host:str, secret:str):
     }
     url = "{}{}".format(host, path)
     d = requests.get(url=url, headers=headers, params=params)
-    if d.status_code == 200:
-        resp = d.json()
-        resp["Expired"] = False
-        return resp
-    else:
+    try:
+        if d.status_code == 200:
+            resp = d.json()
+            resp["Expired"] = False
+            return resp
+        else:
+            resp = {"Authenticated": False, "Expired": True}
+    except Exception as e:
+        print("Error {} trying to check quick connect".format(e))
         resp = {"Authenticated": False, "Expired": True}
-        return resp
+    return resp
 
 def quickConnectAuthorize(host:str, secret:str, userID:str):
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Version=\"1.x\"".format(userID)
