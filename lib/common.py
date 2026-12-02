@@ -129,7 +129,7 @@ def getUserLimits(userID:str) -> dict:
             }
     return defaultLimits
 
-def getUserPlaylists(userID:str) -> list:
+def getUserPlaylists(userID:str) -> list[PlaylistInfo]:
     q = "SELECT * FROM Playlists WHERE userID = ?"
     d = (userID,)
     r = db.select(query=q, datatuple=d, tableName="Playlists", verbose=False)

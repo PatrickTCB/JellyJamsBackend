@@ -443,7 +443,7 @@ async def new_playlist(request:Request, userID:Annotated[str, Form()], name:Anno
     playlists = common.getUserPlaylists(userID=userID)
     newPlaylist = True
     for playlist in playlists:
-        if playlist["name"] == name:
+        if playlist.name == name:
             newPlaylist = False
             print("This playlist actually already exists, so it will be removed and re-created.")
     p = savePlaylistInfo(userID=userID, name=name, recents=recents, favourites=favourites, fingerprint=fingerprint, alchemyPercent=alchemyPercent, freshAlchemy=freshAlchemy, songCount=songCount, newPlaylist=newPlaylist)
@@ -462,7 +462,7 @@ async def delete_playlist(request:Request, userID:str, name:str):
     # User does exist
     playlists = common.getUserPlaylists(userID=userID)
     for playlist in playlists:
-        if playlist["name"] == name:
+        if playlist.name == name:
             print("Found {} for user {}. Deleteing it.".format(name, userID))
             q = "DELETE FROM Playlists WHERE userID = ? AND name = ?"
             d = (userID,name,)
