@@ -111,28 +111,31 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
     retry = True
     checkStart = int(time.time())
     readyToAuth = False
-    while retry:
-        check = jellyfin.quickConnectCheck(host=host, secret=secret)
-        if check["Authenticated"]:
-            print("Authentication worked.")
-            readyToAuth = True
-            retry = False
-        if check["Expired"]:
-            print("Code {} expired before {} did the dance in Quick Connect.".format(code, userName))
-            retry = False
-            qcDone(userID=userID)
-            pass
-        time.sleep(2)
-        checkTime = int(time.time())
-        if (checkTime - checkStart) > 600:
-            print("Code {} expired before {} did the dance in Quick Connect.".format(code, userName))
-            retry = False
-            qcDone(userID=userID)
-            pass
-    if readyToAuth:
-        auth = jellyfin.quickConnectAuthorize(host=host, secret=secret, userID=userID)
-        print("Saving authentication info for {}".format(auth["User"]["Name"]))
-        saveUserInfo(userID=auth["User"]["Id"], userName=auth["User"]["Name"], userToken=auth["AccessToken"], jellyfinHost=host)
+    try:
+        while retry:
+            check = jellyfin.quickConnectCheck(host=host, secret=secret)
+            if check["Authenticated"]:
+                print("Authentication worked.")
+                readyToAuth = True
+                retry = False
+            if check["Expired"]:
+                print("Code {} expired before {} did the dance in Quick Connect.".format(code, userName))
+                retry = False
+                qcDone(userID=userID)
+                pass
+            time.sleep(2)
+            checkTime = int(time.time())
+            if (checkTime - checkStart) > 600:
+                print("Code {} expired before {} did the dance in Quick Connect.".format(code, userName))
+                retry = False
+                qcDone(userID=userID)
+                pass
+        if readyToAuth:
+            auth = jellyfin.quickConnectAuthorize(host=host, secret=secret, userID=userID)
+            print("Saving authentication info for {}".format(auth["User"]["Name"]))
+            saveUserInfo(userID=auth["User"]["Id"], userName=auth["User"]["Name"], userToken=auth["AccessToken"], jellyfinHost=host)
+    except Exception as e:
+        print("Error checking Quick Connect.\n{}".format(e))
     qcDone(userID=userID)
     pass
 
@@ -276,6 +279,8 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
             # a similar artist
             if "AlbumArtist" in albumInfo.keys():
                 similarArtists = audiomuse.similarArtists(artistName=albumInfo["AlbumArtist"], numberOfArtists=10)
+            else:
+                similarArtists = []
         except Exception as e:
             print("Couldn't get similar artists from audiomuse. I'll try getting them from Jellyfin.")
         if len(similarArtists) == 0:
@@ -385,7 +390,7 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
         favs = []
         for song in rawFavs["Items"]:
             favs.append(song["Id"])
-        if len(favs) > 2:
+        if len(favs) > 1:
             alchemySongIDs = random.sample(favs, 2)
     if len(alchemySongIDs) > songLimit:
         return random.sample(alchemySongIDs, songLimit)
