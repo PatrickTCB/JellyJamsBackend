@@ -38,16 +38,16 @@ def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list,
             if any(item in songIds for item in userBans):
                 print("{} isn't allowed in lists for {}.".format(song["Name"], user.name))
                 allowed = False
-            if albumsUsed.count(song["AlbumId"]) >= userLimits["sameAlbumLimit"]:
+            if albumsUsed.count(jfItem["AlbumId"]) >= userLimits["sameAlbumLimit"]:
                 allowed = False
-            for artist in song["ArtistItems"]:
+            for artist in jfItem["ArtistItems"]:
                 if artistsUsed.count(artist["Id"]) >= userLimits["sameArtistLimit"]:
                     allowed = False
             if len(playlistSongs) > (limit - 1):
                 allowed = False
             if allowed:
-                albumsUsed.append(song["AlbumId"])
-                for artist in song["ArtistItems"]:
+                albumsUsed.append(jfItem["AlbumId"])
+                for artist in jfItem["ArtistItems"]:
                     artistsUsed.append(artist["Id"])
                 playlistSongs.append(jfItem)
         loopCount = loopCount + 1
