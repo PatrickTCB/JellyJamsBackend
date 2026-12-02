@@ -264,7 +264,7 @@ def getDBMixtapeHash(userID):
     r = db.select(query=q, datatuple=d, tableName="MixtapeHash")
     if len(r) > 0:
         return r[0]
-    return {"timestamp": 0}
+    return {"timestamp": 0, "hash": ""}
 
 def saveMixtapeHash(userID, hash):
     now = int(datetime.now().timestamp())
