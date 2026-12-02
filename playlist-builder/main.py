@@ -73,6 +73,55 @@ for playlist in playlists:
                     if "Album" not in song.keys():
                         print("{} didn't have an album".format(song["Name"]))
                         song["Album"] = "None"
+                    if "AlbumId" not in song.keys():
+                        song["AlbumId"] = "0"
+                    try:
+                        songIds = []
+                        songIds.append(song["Id"])
+                        songIds.append(song["AlbumId"])
+                        for genre in song.get("GenreItems", []):
+                            songIds.append(genre["Id"])
+                        for artist in song["ArtistItems"]:
+                            songIds.append(artist["Id"])
+                        for albumArtist in song["AlbumArtists"]:
+                            songIds.append(albumArtist["Id"])
+                        if any(item in songIds for item in userBans):
+                            print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
+                            allowed = False
+                        else:
+                            if song["Id"] not in alchemyInputs:
+                                alchemyInputs.append(song["Id"])
+                        if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
+                            allowed = False
+                        for artist in song["Artists"]:
+                            if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+                                allowed = False
+                        if song["Id"] in playlistSongIDs:
+                            allowed = False
+                        if playlist["recents"] != "true":
+                            allowed = False
+                    except Exception as e:
+                        print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
+                    if allowed:
+                        albumsUsed.append(song["Album"])
+                        for artist in song["Artists"]:
+                            artistsUsed.append(artist)
+                        playlistSongIDs.append(song["Id"])
+            except Exception:
+                print("Error: Couldn't get recent plays.")
+                traceback.print_exc()
+            # Get favourites for the user    
+            favs = jellyfin.favourites(host=userInfo.host, token=userInfo.token, userID=userInfo.id)
+            random.shuffle(favs["Items"])
+            print("Got {} favourites".format(len(favs["Items"])))
+            for song in favs["Items"]:
+                allowed = True
+                if "Album" not in song.keys():
+                    print("{} didn't have an album".format(song["Name"]))
+                    song["Album"] = "None"
+                if "AlbumId" not in song.keys():
+                    song["AlbumId"] = "0"
+                try:
                     songIds = []
                     songIds.append(song["Id"])
                     songIds.append(song["AlbumId"])
@@ -93,51 +142,12 @@ for playlist in playlists:
                     for artist in song["Artists"]:
                         if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
                             allowed = False
+                    if playlist["favourites"] != "true":
+                        allowed = False
                     if song["Id"] in playlistSongIDs:
                         allowed = False
-                    if playlist["recents"] != "true":
-                        allowed = False
-                    if allowed:
-                        albumsUsed.append(song["Album"])
-                        for artist in song["Artists"]:
-                            artistsUsed.append(artist)
-                        playlistSongIDs.append(song["Id"])
-            except Exception:
-                print("Error: Couldn't get recent plays.")
-                traceback.print_exc()
-            # Get favourites for the user    
-            favs = jellyfin.favourites(host=userInfo.host, token=userInfo.token, userID=userInfo.id)
-            random.shuffle(favs["Items"])
-            print("Got {} favourites".format(len(favs["Items"])))
-            for song in favs["Items"]:
-                allowed = True
-                if "Album" not in song.keys():
-                    print("{} didn't have an album".format(song["Name"]))
-                    song["Album"] = "None"
-                songIds = []
-                songIds.append(song["Id"])
-                songIds.append(song["AlbumId"])
-                for genre in song.get("GenreItems", []):
-                    songIds.append(genre["Id"])
-                for artist in song["ArtistItems"]:
-                    songIds.append(artist["Id"])
-                for albumArtist in song["AlbumArtists"]:
-                    songIds.append(albumArtist["Id"])
-                if any(item in songIds for item in userBans):
-                    print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
-                    allowed = False
-                else:
-                    if song["Id"] not in alchemyInputs:
-                        alchemyInputs.append(song["Id"])
-                if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
-                    allowed = False
-                for artist in song["Artists"]:
-                    if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
-                        allowed = False
-                if playlist["favourites"] != "true":
-                    allowed = False
-                if song["Id"] in playlistSongIDs:
-                    allowed = False
+                except Exception as e:
+                    print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
                 if allowed:
                     albumsUsed.append(song["Album"])
                     for artist in song["Artists"]:
@@ -202,6 +212,7 @@ for playlist in playlists:
                     alchemySongAmount = alchemySongAmount + (normalSongAmount - len(playlistSongIDs))
             else:
                 playlistSongs = []
+                alchemySongAmount = normalSongAmount + alchemySongAmount
             # Now it's time for alchemy
             # Based only on the actual songs we could have put in the playlist
             # we do some alchemy to get what else we need. Can't use what is in
