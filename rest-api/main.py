@@ -109,9 +109,9 @@ def quickConnect(host:str, secret:str, code:str, userName:str, userID:str):
     print("Starting quick connect process for {}".format(userName))
     qcStart(userID=userID, userName=userName, code=code, host=host)
     retry = True
-    check = jellyfin.quickConnectCheck(host=host, secret=secret)
     checkStart = int(time.time())
     while retry:
+        check = jellyfin.quickConnectCheck(host=host, secret=secret)
         if check["Authenticated"]:
             print("Authentication worked.")
             retry = False
@@ -141,7 +141,7 @@ def deleteUser(userID:str, userName:str, userToken:str, jellyfinHost:str):
     # Delete from other tables
     tables = ["ServerPlaylist", "Bans", "Playlists", "PlaylistBuilds", "userLimits"]
     for table in tables:
-        q = "DELETE FROM {} WHERE id = ?".format(table)
+        q = "DELETE FROM {} WHERE userID = ?".format(table)
         d = (userID,)
         db.delete(query=q, datatuple=d, tableName=table)
 

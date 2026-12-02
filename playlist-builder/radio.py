@@ -14,9 +14,9 @@ def resetMixTapes(user:common.UserInfo, playlistSuffix:str, serverPlaylist:str) 
     for playlist in userPlaylists["Items"]:
         if playlist["Name"] != serverPlaylist:
             if playlistSuffix in playlist["Name"]:
-                jellyfin.deletePlaylist(host=user.host, token=user.token, userID=user.token, playlistID=playlist["Id"])
+                jellyfin.deletePlaylist(host=user.host, token=user.token, userID=user.id, playlistID=playlist["Id"])
 
-def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list, userLimits:dict, playlistSongs:list[dict], limit:int):
+def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list, userLimits:dict, playlistSongs:list[dict], userBans:list, limit:int):
     loopCount = 0
     while len(playlistSongs) < limit and loopCount < 10:
         journeySongs = []
@@ -135,7 +135,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
         else:
             endSong = playlistSongs[-1]
             playlistSongs.remove(endSong)    
-            playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, limit=limit)
+            playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
             playlistSongs.append(endSong)
     return playlistSongs
 
@@ -203,7 +203,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                 extraParams["isFavorite"] = False
                 allByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
                 tapeSongs = random.sample(allByArtist["Items"], 2)
-        tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, limit=limit)
+        tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
     random.shuffle(tapeSongs)
     return {"playlistName": playlistName, "tapeSongs": tapeSongs}
 
@@ -215,7 +215,7 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
     artistsUsed = []
     usedSongs = []
     for song in allRecents:
-        if song["Id"] != usedSongs:
+        if song["Id"] not in usedSongs:
             if song["PlayBackEvent"] == "play":
                 addSongs.append(song["Id"])
             else:
@@ -249,7 +249,7 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
                 artistsUsed.append(artist["Id"])
             playlistSongs.append(jellyfinItem)
     if len(playlistSongs) < int(0.75 * limit):
-        playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, limit=limit)
+        playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
     print("Turned {} recent tracks into {} songs for {}.".format(len(allRecents), len(playlistSongs), user.name))
     random.shuffle(playlistSongs)
     return playlistSongs
@@ -348,12 +348,12 @@ for user in users:
                     for artist in startSong["ArtistItems"]:
                         usedSourceBands.append(artist["Id"])
                     for albumArtist in startSong["AlbumArtists"]:
-                        usedSourceBands.append(artist["Id"])
+                        usedSourceBands.append(albumArtist["Id"])
                     endSong = tapeSongs[-1]
                     for artist in endSong["ArtistItems"]:
                         usedSourceBands.append(artist["Id"])
                     for albumArtist in endSong["AlbumArtists"]:
-                        usedSourceBands.append(artist["Id"])
+                        usedSourceBands.append(albumArtist["Id"])
                     if "AlbumArtist" in startSong.keys() and "AlbumArtist" in endSong.keys():
                         playlistName = "{} to {}{}".format(startSong["AlbumArtist"], endSong["AlbumArtist"], playlistSuffix)
                     else:
