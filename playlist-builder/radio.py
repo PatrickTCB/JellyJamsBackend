@@ -28,7 +28,7 @@ def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list,
             allowed = True
             songIds = []
             songIds.append(jfItem["Id"])
-            songIds.append(jfItem["AlbumId"])
+            songIds.append(jfItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
             for genre in jfItem.get("GenreItems", []):
                 songIds.append(genre["Id"])
             for artist in jfItem["ArtistItems"]:
@@ -38,15 +38,17 @@ def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list,
             if any(item in songIds for item in userBans):
                 print("{} isn't allowed in lists for {}.".format(jfItem["Name"], user.name))
                 allowed = False
-            if albumsUsed.count(jfItem["AlbumId"]) >= userLimits["sameAlbumLimit"]:
+            if albumsUsed.count(jfItem.get("AlbumId", "0")) >= userLimits["sameAlbumLimit"]:
                 allowed = False
             for artist in jfItem["ArtistItems"]:
                 if artistsUsed.count(artist["Id"]) >= userLimits["sameArtistLimit"]:
                     allowed = False
             if len(playlistSongs) > (limit - 1):
                 allowed = False
+            if jfItem["Id"] in journeySongs:
+                allowed = False
             if allowed:
-                albumsUsed.append(jfItem["AlbumId"])
+                albumsUsed.append(jfItem.get("AlbumId", "0"))
                 for artist in jfItem["ArtistItems"]:
                     artistsUsed.append(artist["Id"])
                 playlistSongs.append(jfItem)
@@ -62,7 +64,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
         allowed = True
         songIds = []
         songIds.append(song["Id"])
-        songIds.append(song["AlbumId"])
+        songIds.append(song.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
         for genre in song.get("GenreItems", []):
             songIds.append(genre["Id"])
         for artist in song["ArtistItems"]:
