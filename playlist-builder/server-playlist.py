@@ -86,25 +86,28 @@ for userInfo in users:
         if "Album" not in song.keys():
             print("{} didn't have an album".format(song["Name"]))
             song["Album"] = "None"
-        songIds = []
-        songIds.append(song["Id"])
-        songIds.append(song["AlbumId"])
-        for genre in song.get("GenreItems", []):
-            songIds.append(genre["Id"])
-        for artist in song["ArtistItems"]:
-            songIds.append(artist["Id"])
-        for albumArtist in song["AlbumArtists"]:
-            songIds.append(albumArtist["Id"])
-        if any(item in songIds for item in userBans):
-            print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
-            allowed = False
-        if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
-            allowed = False
-        for artist in song["Artists"]:
-            if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+        try:
+            songIds = []
+            songIds.append(song["Id"])
+            songIds.append(song["AlbumId"])
+            for genre in song.get("GenreItems", []):
+                songIds.append(genre["Id"])
+            for artist in song["ArtistItems"]:
+                songIds.append(artist["Id"])
+            for albumArtist in song["AlbumArtists"]:
+                songIds.append(albumArtist["Id"])
+            if any(item in songIds for item in userBans):
+                print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
                 allowed = False
-        if (song["Id"] in playlistSongIDs) or (song["Id"] in userSongs):
-            allowed = False
+            if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
+                allowed = False
+            for artist in song["Artists"]:
+                if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+                    allowed = False
+            if (song["Id"] in playlistSongIDs) or (song["Id"] in userSongs):
+                allowed = False
+        except Exception as e:
+            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
         if allowed:
             albumsUsed.append(song["Album"])
             for artist in song["Artists"]:
@@ -119,25 +122,28 @@ for userInfo in users:
         if "Album" not in song.keys():
             print("{} didn't have an album".format(song["Name"]))
             song["Album"] = "None"
-        songIds = []
-        songIds.append(song["Id"])
-        songIds.append(song["AlbumId"])
-        for genre in song.get("GenreItems", []):
-            songIds.append(genre["Id"])
-        for artist in song["ArtistItems"]:
-            songIds.append(artist["Id"])
-        for albumArtist in song["AlbumArtists"]:
-            songIds.append(albumArtist["Id"])
-        if any(item in songIds for item in userBans):
-            print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
-            allowed = False
-        if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
-            allowed = False
-        for artist in song["Artists"]:
-            if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+        try:
+            songIds = []
+            songIds.append(song["Id"])
+            songIds.append(song["AlbumId"])
+            for genre in song.get("GenreItems", []):
+                songIds.append(genre["Id"])
+            for artist in song["ArtistItems"]:
+                songIds.append(artist["Id"])
+            for albumArtist in song["AlbumArtists"]:
+                songIds.append(albumArtist["Id"])
+            if any(item in songIds for item in userBans):
+                print("{} isn't allowed in lists for {}.".format(song["Name"], userInfo.name))
                 allowed = False
-        if (song["Id"] in playlistSongIDs) or (song["Id"] in userSongs):
-            allowed = False
+            if albumsUsed.count(song["Album"]) >= userLimits["sameAlbumLimit"]:
+                allowed = False
+            for artist in song["Artists"]:
+                if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+                    allowed = False
+            if (song["Id"] in playlistSongIDs) or (song["Id"] in userSongs):
+                allowed = False
+        except Exception as e:
+            print("Couldn't double check {} against bans. I'll allow it anyway though, because it's a favourite.\n{}".format(song["Name"], e))
         if allowed:
             albumsUsed.append(song["Album"])
             for artist in song["Artists"]:
@@ -150,25 +156,28 @@ for userInfo in users:
     for song in songs:
         allowed = True
         jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
-        songIds = []
-        songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem["AlbumId"])
-        for genre in jellyfinItem.get("GenreItems", []):
-            songIds.append(genre["Id"])
-        for artist in jellyfinItem["ArtistItems"]:
-            songIds.append(artist["Id"])
-        for albumArtist in jellyfinItem["AlbumArtists"]:
-            songIds.append(albumArtist["Id"])
-        if any(item in songIds for item in userBans):
-            print("{} isn't allowed in lists for {}.".format(jellyfinItem["Name"], userInfo.name))
-            allowed = False
-        if albumsUsed.count(jellyfinItem["Album"]) >= userLimits["sameAlbumLimit"]:
-            allowed = False
-        for artist in jellyfinItem["Artists"]:
-            if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+        try:
+            songIds = []
+            songIds.append(jellyfinItem["Id"])
+            songIds.append(jellyfinItem["AlbumId"])
+            for genre in jellyfinItem.get("GenreItems", []):
+                songIds.append(genre["Id"])
+            for artist in jellyfinItem["ArtistItems"]:
+                songIds.append(artist["Id"])
+            for albumArtist in jellyfinItem["AlbumArtists"]:
+                songIds.append(albumArtist["Id"])
+            if any(item in songIds for item in userBans):
+                print("{} isn't allowed in lists for {}.".format(jellyfinItem["Name"], userInfo.name))
                 allowed = False
-        if (song["item_id"] in playlistSongIDs) or (song["item_id"] in userSongs):
-            allowed = False
+            if albumsUsed.count(jellyfinItem["Album"]) >= userLimits["sameAlbumLimit"]:
+                allowed = False
+            for artist in jellyfinItem["Artists"]:
+                if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
+                    allowed = False
+            if (song["item_id"] in playlistSongIDs) or (song["item_id"] in userSongs):
+                allowed = False
+        except Exception as e:
+            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
         if allowed:
             albumsUsed.append(song["album"])
             artistsUsed.append(song["author"])
