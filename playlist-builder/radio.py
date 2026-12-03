@@ -204,7 +204,10 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
             else:
                 extraParams["isFavorite"] = False
                 allByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
-                tapeSongs = random.sample(allByArtist["Items"], 2)
+                if len(allByArtist["Items"]) == 1:
+                    tapeSongs = allByArtist["Items"][0]
+                else:
+                    tapeSongs = random.sample(allByArtist["Items"], 2)
         tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
     random.shuffle(tapeSongs)
     return {"playlistName": playlistName, "tapeSongs": tapeSongs}
