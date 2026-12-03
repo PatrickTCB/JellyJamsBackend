@@ -371,7 +371,7 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
         jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
         songIds = []
         songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem["AlbumId"])
+        songIds.append(jellyfinItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
         for genre in jellyfinItem.get("GenreItems", []):
             songIds.append(genre["Id"])
         for artist in jellyfinItem["ArtistItems"]:
@@ -784,7 +784,7 @@ async def text_to_tunes(request:Request, userID:str, query:str, limit:int=50) ->
         jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
         songIds = []
         songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem["AlbumId"])
+        songIds.append(jellyfinItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
         for genre in jellyfinItem.get("GenreItems", []):
             songIds.append(genre["Id"])
         for artist in jellyfinItem["ArtistItems"]:
