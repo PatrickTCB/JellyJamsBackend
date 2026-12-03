@@ -704,9 +704,15 @@ async def un_ban(request:Request, userID:str, itemID:str):
     unBanForUser(userID=userID, itemID=itemID)
     r = ItemsBanned()
     r.AlreadyBanned = alreadyBanned
-    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID)
-    r.Items = {
-        "{}".format(jellyfinItem["Type"]): [jellyfinItem]
+    try:
+        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID)
+        r.Items = {
+            "{}".format(jellyfinItem["Type"]): [jellyfinItem]
+        }
+    except Exception as e:
+        print("Item {} might not exist anymore, it's type can't be known.".format(e))
+        r.Items = {
+            "unknown": {}
         }
     r.Success = True
     return r
