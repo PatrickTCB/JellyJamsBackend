@@ -205,7 +205,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                 extraParams["isFavorite"] = False
                 allByArtist = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams, limit=100)
                 if len(allByArtist["Items"]) == 1:
-                    tapeSongs = allByArtist["Items"][0]
+                    tapeSongs = [allByArtist["Items"][0]]
                 else:
                     tapeSongs = random.sample(allByArtist["Items"], 2)
         tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
@@ -226,7 +226,11 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
             else:
                 subtractSongs.append(song["Id"])
             usedSongs.append(song["Id"])
-    alchemySongs = audiomuse.alchemy(addSongs=addSongs, subtractSongs=subtractSongs, songLimit=limit)
+    try:
+        alchemySongs = audiomuse.alchemy(addSongs=addSongs, subtractSongs=subtractSongs, songLimit=limit)
+    except Exception as e:
+        print("Error: couldn't get alchemy songs\n{}".format(e))
+        alchemySongs = []
     playlistSongs = []
     for song in alchemySongs:
         allowed = True
