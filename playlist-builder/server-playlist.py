@@ -107,7 +107,7 @@ for userInfo in users:
             if (song["Id"] in playlistSongIDs) or (song["Id"] in userSongs):
                 allowed = False
         except Exception as e:
-            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
+            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["Id"], e))
         if allowed:
             albumsUsed.append(song["Album"])
             for artist in song["Artists"]:
