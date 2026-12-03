@@ -36,6 +36,7 @@ def sonicFingerprint(userID:str, userToken:str, songCount:int) -> list:
     r = requests.post(url=url, headers=headers, cookies=cookies, json=body)
     if r.status_code != 200:
         print("ERROR: audiomuse response {}\n{}".format(r.status_code, r.text))
+        return []
     return r.json()
     
 def alchemy(addSongs:list[str], subtractSongs:list[str]=[], songLimit:int=50) -> list:
