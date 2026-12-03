@@ -739,14 +739,18 @@ async def get_bans(request:Request, userID:str):
     bannedItems = {}
     print("Found {} bans. Sorting them into the proper dictionary".format(len(bans)))
     for id in bans:
-        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=id)
-        itemType = jellyfinItem["Type"]
-        if itemType in bannedItems.keys():
-            itemList = bannedItems[itemType]
-            itemList.append(jellyfinItem)
-            bannedItems[itemType] = itemList
-        else:
-            bannedItems[itemType] = [jellyfinItem]
+        try:
+            jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=id)
+            itemType = jellyfinItem["Type"]
+            if itemType in bannedItems.keys():
+                itemList = bannedItems[itemType]
+                itemList.append(jellyfinItem)
+                bannedItems[itemType] = itemList
+            else:
+                bannedItems[itemType] = [jellyfinItem]
+        except Exception as e:
+            print("Looks like '{}' might have been deleted. I will unban it, since the ban no longer makes sense.\n{}".format(id, e))
+            unBanForUser(userID=userID, itemID=id)
     r = ItemsBanned()
     r.AlreadyBanned = True
     r.Items = bannedItems
