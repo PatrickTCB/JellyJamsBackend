@@ -287,6 +287,7 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
                 similarArtists = []
         except Exception as e:
             print("Couldn't get similar artists from audiomuse. I'll try getting them from Jellyfin.")
+            similarArtists = []
         if len(similarArtists) == 0:
             similarArtists = getJellyfinSimilarArtists(userInfo=userInfo, artistID=albumInfo["ParentId"])
             print("Got {} similar artists from Jellyfin.".format(len(similarArtists)))
