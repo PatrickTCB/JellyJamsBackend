@@ -22,8 +22,8 @@ def quickConnectCheck(host:str, secret:str):
         "secret": secret
     }
     url = "{}{}".format(host, path)
-    d = requests.get(url=url, headers=headers, params=params)
     try:
+        d = requests.get(url=url, headers=headers, params=params)
         if d.status_code == 200:
             resp = d.json()
             resp["Expired"] = False
