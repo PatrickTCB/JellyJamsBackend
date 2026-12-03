@@ -29,7 +29,7 @@ if len(users) == 0:
 ServerPlaylistSongCount = 100
 alchemySongAmount = int(0.2 * ServerPlaylistSongCount)
 normalSongAmount = ServerPlaylistSongCount - alchemySongAmount
-songsPerUser = int(normalSongAmount / 2)
+songsPerUser = int(normalSongAmount / len(users))
 
 maxAge = 84600
 currentTimeStamp = int(datetime.now().timestamp())
