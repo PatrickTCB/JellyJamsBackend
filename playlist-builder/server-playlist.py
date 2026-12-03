@@ -108,6 +108,7 @@ for userInfo in users:
                 allowed = False
         except Exception as e:
             print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["Id"], e))
+            allowed = False
         if allowed:
             albumsUsed.append(song["Album"])
             for artist in song["Artists"]:
@@ -178,6 +179,7 @@ for userInfo in users:
                 allowed = False
         except Exception as e:
             print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
+            allowed = False
         if allowed:
             albumsUsed.append(song["album"])
             artistsUsed.append(song["author"])
