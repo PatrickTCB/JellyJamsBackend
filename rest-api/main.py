@@ -79,6 +79,10 @@ def serverPlaylistRemoval(userID:str):
     db.delete(query=q, datatuple=d, tableName="ServerPlaylist")
 
 def qcStart(userID:str, userName:str, code:str, host:str) -> None:
+    # clear any existing tokens because we're starting over
+    dq = "DELETE FROM UserVerification WHERE id = ?"
+    dd = (userID, host,)
+    db.delete(query=dq, datatuple=dd, tableName="UserVerification")
     q = "INSERT INTO UserVerification VALUES(?,?,?,?)"
     d = (userID, userName, code, host,)
     db.insert(query=q, datatuple=d, tableName="UserVerification")
