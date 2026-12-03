@@ -122,7 +122,10 @@ def instantPlaylist(query:str, limit:int) -> list:
     if r.status_code != 200:
         print("ERROR: audiomuse response {}\n{}".format(r.status_code, r.text))
     jr = json.loads(resp)
-    return jr["response"]["query_results"]
+    if "query_results" in jr["response"]:
+        if len(jr["response"]["query_results"]) > 0:
+            return jr["response"]["query_results"]
+    return []
 
 def artistSearch(query:str, limit:int=20) -> dict:
     host=os.environ['AUDIOMUSE_HOST']

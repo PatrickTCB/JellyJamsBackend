@@ -266,7 +266,7 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
             if foundCurrent:
                 # Respect the user's bans
                 if album["Id"] not in userBans:
-                    print("Next album by {} after {} is {}. Returning that now.".format(albumInfo["AlbumArtist"], albumID, album["Id"]))
+                    print("Next album by {} after {} is {}. Returning that now.".format(albumInfo.get("AlbumArtist", "unknown"), albumID, album["Id"]))
                     nextAlbumID = album["Id"]
                     return nextAlbumID
                 else:
