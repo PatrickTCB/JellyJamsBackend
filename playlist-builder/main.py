@@ -219,7 +219,11 @@ for playlist in playlists:
             # Based only on the actual songs we could have put in the playlist
             # we do some alchemy to get what else we need. Can't use what is in
             # the playlist so far, as the user might have set alchemy to 100%
-            alchemySongs = audiomuse.alchemy(addSongs=alchemyInputs, songLimit=(alchemySongAmount * 5))
+            try:
+                alchemySongs = audiomuse.alchemy(addSongs=alchemyInputs, songLimit=(alchemySongAmount * 5))
+            except Exception as e:
+                print("Error: Couldn't get alchemy songs\n{}".format(e))
+                alchemySongs = []
             alchemySongCount = 0
             random.shuffle(alchemySongs)
             for song in alchemySongs:
