@@ -196,16 +196,20 @@ alchemySongs = audiomuse.alchemy(addSongs=playlistSongIDs, songLimit=(alchemySon
 print("Will try to get {} songs out of {} alchemy options returned".format(alchemySongAmount, len(alchemySongs)))
 alchemySongsAdded = 0
 for song in alchemySongs:
-    allowed = True
-    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
-    if albumsUsed.count(jellyfinItem.get("Album", "none")) >= familyLimits["sameAlbumLimit"]:
-        allowed = False
-    for artist in jellyfinItem["Artists"]:
-        if artistsUsed.count(artist) >= familyLimits["sameArtistLimit"]:
+    try:
+        allowed = True
+        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+        if albumsUsed.count(jellyfinItem.get("Album", "none")) >= familyLimits["sameAlbumLimit"]:
             allowed = False
-    if song["item_id"] in playlistSongIDs:
-        allowed = False
-    if alchemySongsAdded >= alchemySongAmount:
+        for artist in jellyfinItem["Artists"]:
+            if artistsUsed.count(artist) >= familyLimits["sameArtistLimit"]:
+                allowed = False
+        if song["item_id"] in playlistSongIDs:
+            allowed = False
+        if alchemySongsAdded >= alchemySongAmount:
+            allowed = False
+    except Exception as e:
+        print("Couldn't parse {}. It's therefore not allowed.\n{}".format(song["item_id"], e))
         allowed = False
     if allowed:
         albumsUsed.append(song["album"])
