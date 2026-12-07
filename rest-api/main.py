@@ -405,7 +405,8 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
 def songByLyrics(lyrics:str, songLimit:int=20) -> list:
     songIdList = []
     q = "SELECT id, bm25(Lyrics, 0.0, 10.0) AS rank FROM Lyrics WHERE text MATCH ? ORDER BY rank LIMIT {};".format(songLimit)
-    d = (lyrics,)
+    l = '"' + lyrics.replace('"', '""') + '"'
+    d = (l,)
     r = db.select(query=q, datatuple=d, tableName="Lyrics")
     for row in r:
         songIdList.append(row["id"])
