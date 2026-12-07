@@ -191,6 +191,10 @@ for userInfo in users:
 # Now each users songs are in `playlistSongs`
 # I'll take that list of songs and use the alchemy feature to fill out
 # the last 20% of songs.
+# Just use the info from the first user to do this. It should work with
+# anyone, but I'm just picking one on purpose here for the sake of
+# picking one.
+userInfo = users[0]
 print("Making alchemy out of {} server playlist songs".format(len(playlistSongIDs)))
 alchemySongs = audiomuse.alchemy(addSongs=playlistSongIDs, songLimit=(alchemySongAmount * 5))
 print("Will try to get {} songs out of {} alchemy options returned".format(alchemySongAmount, len(alchemySongs)))
