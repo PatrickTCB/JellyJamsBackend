@@ -106,7 +106,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
             allowed = True
             songIds = []
             songIds.append(jfItem["Id"])
-            songIds.append(jfItem["AlbumId"])
+            songIds.append(jfItem.get("AlbumId", "none"))
             for genre in jfItem.get("GenreItems", []):
                 songIds.append(genre["Id"])
             for artist in jfItem["ArtistItems"]:
@@ -172,7 +172,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
         jellyfinItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song["item_id"])
         songIds = []
         songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem["AlbumId"])
+        songIds.append(jellyfinItem.get("AlbumId", "none"))
         for genre in jellyfinItem.get("GenreItems", []):
             songIds.append(genre["Id"])
         for artist in jellyfinItem["ArtistItems"]:
@@ -239,7 +239,7 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
         jellyfinItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song["item_id"])
         songIds = []
         songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem["AlbumId"])
+        songIds.append(jellyfinItem.get("AlbumId", "none"))
         for genre in jellyfinItem.get("GenreItems", []):
             songIds.append(genre["Id"])
         for artist in jellyfinItem["ArtistItems"]:
