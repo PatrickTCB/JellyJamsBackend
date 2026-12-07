@@ -198,7 +198,7 @@ alchemySongsAdded = 0
 for song in alchemySongs:
     allowed = True
     jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
-    if albumsUsed.count(jellyfinItem["Album"]) >= familyLimits["sameAlbumLimit"]:
+    if albumsUsed.count(jellyfinItem.get("Album", "none")) >= familyLimits["sameAlbumLimit"]:
         allowed = False
     for artist in jellyfinItem["Artists"]:
         if artistsUsed.count(artist) >= familyLimits["sameArtistLimit"]:
