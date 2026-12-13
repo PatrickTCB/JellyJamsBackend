@@ -4,6 +4,10 @@
 
 I try to make Jelly Jams a great Jellyfin music client all on its own. This backend / sidecar service is purely additive: run it next to your Jellyfin server and the app gains AI-built mixtapes, personal bans, an infinite queue, lyric search, and a few other tricks.
 
+You could also take all these playlists and just use them with whatever other Jellyfin music player you prefer. If you roll your own player, the API's documentation should make it pretty easy to integrate your player with the backend.
+
+If you want to use the Jelly Jams Backend without Jelly Jams at all just register a user using the `register.sh` script and the backend will start building you playlists. You'll need to do it once per user. 
+
 If the features below sound like your kind of thing, this README will get you from zero to a running instance.
 
 ---
@@ -268,6 +272,12 @@ See `/redoc` or `/docs` for more details and response models.
 - **Nothing seems smart yet.** Analysis and clustering have to finish first (setup step 5). Check progress in the AudioMuse UI; check the backend's own behaviour with `docker compose logs -f jellyjams-playlist-builder`.
 - **Lyric search finds nothing.** The cache only holds lyrics Jellyfin already has (embedded tags or a lyrics plugin), and it's built with the first registered user's account — so nothing lands until somebody has registered and the custodian has made a pass. Check `docker compose logs -f jellyjams-custodian`.
 - **Everything was fine and then a container restarted.** All services use `restart: unless-stopped`; a crash loop usually shows its reason in `docker compose logs <container>`.
+
+## Notes for Jelly Jams Backend users without Jelly Jams
+
+If you're running the Jelly Jams Backend and using another Jellyfin music client for the playlists, features like bans might be hard or annoying to use. 
+
+In that case, I'd recommend that you just create custom-jobs that handle anything like that you're interested. In your custom jobs you can do stuff like hard code user ids, artist ids, or whatever else you want. They're your jobs, make 'em as janky as you want.
 
 ---
 
