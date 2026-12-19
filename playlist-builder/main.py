@@ -252,7 +252,7 @@ for playlist in playlists:
                     for artist in jellyfinItem["Artists"]:
                         if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
                             allowed = False
-                    if song["item_id"] in playlistSongIDs:
+                    if song["item_id"] in playlistSongs:
                         allowed = False
                     if alchemySongCount >= alchemySongAmount:
                         allowed = False
