@@ -445,7 +445,7 @@ async def get_playlists(request:Request, userID:str) -> UserPlaylistInfo:
     return r
 
 @app.post("/new-tape", status_code=201, response_model=PlaylistCreated, responses={401: {"description": "User invalid", "model": ErrorResponse}})
-async def new_playlist(request:Request, userID:Annotated[str, Form()], name:Annotated[str, Form()], recents:Annotated[bool, Form()], favourites:Annotated[bool, Form()], fingerprint:Annotated[bool, Form()], alchemyPercent:Annotated[int, Form()], freshAlchemy:Annotated[bool, Form()], songCount:Annotated[int, Form()]):
+async def new_playlist(request:Request, userID:Annotated[str, Form()], name:Annotated[str, Form()], recents:Annotated[bool, Form()], favourites:Annotated[bool, Form()], fingerprint:Annotated[bool, Form()], alchemyPercent:Annotated[int, Form(ge=0, le=100)], freshAlchemy:Annotated[bool, Form()], songCount:Annotated[int, Form()]):
     userInfo = common.getUserInfo(userID=userID)
     if userInfo is None:
         print("Can't create playlist {} for {} as it looks like {} doesn't exist.".format(name, userID, userID))
