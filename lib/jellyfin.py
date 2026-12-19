@@ -357,20 +357,22 @@ def getSimilarArtists(host:str, token:str, userID:str, artistId:str="", limit:in
         print("ERROR: Jellyfin response {}\n{}".format(r.status_code, r.text))
     return r.json()
 
-def createPlaylist(host:str, token:str, userID:str, name:str, items:list=[]):
+def createPlaylist(host:str, token:str, userID:str, name:str, items:list=[], public:bool=False, editingUserIDs:list=[]):
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
+    userList = []
+    for uID in editingUserIDs:
+        d = {
+            "UserId": uID,
+            "CanEdit": True
+        }
+        userList.append(d)
     body = {
         "Name": name,
         "Ids": items,
         "UserId": userID,
         "MediaType": "Audio",
-        "Users": [
-            {
-            "UserId": userID,
-            "CanEdit": True
-            }
-        ],
-        "IsPublic": False
+        "Users": userList,
+        "IsPublic": public
     }
     jPath = "/Playlists"
     headers = {
@@ -384,18 +386,19 @@ def createPlaylist(host:str, token:str, userID:str, name:str, items:list=[]):
     return r.json()
 
 def renamePlaylist(host:str, token:str, userID:str, name:str, playlistID:str, items:list=[]) -> bool:
+    editingUsers = []
+    isPublic = False
+    existingPermissions = getPlaylist(host=host, token=token, userID=userID, playlistID=playlistID)
+    for u in existingPermissions["Shares"]:
+        editingUsers.append(u)
+    isPublic = existingPermissions["OpenAccess"]
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
     body = {
         "Name": name,
         "UserId": userID,
         "MediaType": "Audio",
-        "Users": [
-            {
-            "UserId": userID,
-            "CanEdit": True
-            }
-        ],
-        "IsPublic": False
+        "Users": editingUsers,
+        "IsPublic": isPublic
     }
     if len(items) > 0:
         body["Ids"] = items
@@ -447,6 +450,12 @@ def deletePlaylist(host: str, token:str, userID:str, playlistID:str) -> bool:
     return True
 
 def addToPlaylist(host: str, token:str, name:str, itemIDs:str, userID:str, playlistID: str):
+    editingUsers = []
+    isPublic = False
+    existingPermissions = getPlaylist(host=host, token=token, userID=userID, playlistID=playlistID)
+    for u in existingPermissions["Shares"]:
+        editingUsers.append(u)
+    isPublic = existingPermissions["OpenAccess"]
     # https://api.jellyfin.org/#tag/Playlists/operation/RemoveItemFromPlaylist
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
     jPath = "/Playlists/{}".format(playlistID)
@@ -459,13 +468,8 @@ def addToPlaylist(host: str, token:str, name:str, itemIDs:str, userID:str, playl
         "Ids": itemIDs,
         "UserId": userID,
         "MediaType": "Audio",
-        "Users": [
-            {
-            "UserId": userID,
-            "CanEdit": True
-            }
-        ],
-        "IsPublic": False
+        "Users": editingUsers,
+        "IsPublic": isPublic
     }
     url = "{}{}".format(host, jPath)
     r = requests.post(url=url, headers=headers, json=body)
@@ -491,13 +495,53 @@ def removeFromPlaylist(host: str, token:str, entryIDs: str, userID:str, playlist
         print("ERROR: Jellyfin response {}\n{}".format(r.status_code, r.text))
     return r.text
 
-def playlistSetup(host:str, token:str, userID:str, name:str, songs:list, verbose:bool):
+def playlistPermissions(host:str, token:str, userID:str, playlistID:str) -> dict:
+    authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
+    jPath = "/Playlists/{}".format(playlistID)
+    headers = {
+        "Authorization": authorization,
+        "Accept": "application/json"
+    }
+    url = "{}{}".format(host, jPath)
+    r = requests.get(url=url, headers=headers)
+    if r.status_code != 200:
+        print("ERROR: Jellyfin response {}\n{}".format(r.status_code, r.text))
+    return r.json()
+    
+
+def playlistSetup(host:str, token:str, userID:str, name:str, songs:list, public:bool=False, editingUsers:list=[], verbose:bool=False):
     # attempt to find existing list
     s = getPlaylistBySearch(host=host, token=token, userID=userID, playlistName=name, verbose=verbose)
+    # Check permissions match
+    permissionsMatch = True
+    createFreshPlaylist = True
     if len(s.keys()) > 0:
+        if len(editingUsers) > 0:
+            permissions = playlistPermissions(host=host, token=token, userID=userID, playlistID=s["Id"])
+            editingUsersFoundDict = {}
+            for u in permissions["Shares"]:
+                editingUsersFoundDict[u["UserId"]] = u["CanEdit"]
+                if u["UserId"] not in editingUsers:
+                    permissionsMatch = False
+            for uid in editingUsers:
+                if uid not in editingUsersFoundDict.keys():
+                    permissionsMatch = False
+                else:
+                    if permissions["Shares"][uid]["CanEdit"] == False:
+                        permissionsMatch = False
+            if permissions["OpenAccess"] != public:
+                permissionsMatch = False
+    if len(s.keys()) > 0 and permissionsMatch:
+        createFreshPlaylist = False
         existingList = getPlaylist(host=host, token=token, userID=userID, playlistID=s["Id"])
         removeFromPlaylist(host=host, token=token, playlistID=s["Id"], entryIDs=",".join(existingList["ItemIds"]), userID=userID)
         addToPlaylist(host=host, token=token, userID=userID, name=name, itemIDs=",".join(songs), playlistID=s["Id"])
-    else:
-        createPlaylist(host=host, token=token, userID=userID, name=name, items=songs)
+    elif len(s.keys()) > 0 and permissionsMatch == False:
+        deletePlaylist(host=host, token=token, userID=userID, playlistID=s["Id"])
+    if createFreshPlaylist:
+        eU = []
+        eU.append(userID)
+        for user in editingUsers:
+            eU.append(user)
+        createPlaylist(host=host, token=token, userID=userID, name=name, editingUserIDs=eU, public=public, items=songs)
 

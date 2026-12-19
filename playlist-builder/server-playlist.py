@@ -194,7 +194,7 @@ for userInfo in users:
 # Just use the info from the first user to do this. It should work with
 # anyone, but I'm just picking one on purpose here for the sake of
 # picking one.
-userInfo = users[0]
+playlistBuildingUser = users[0]
 print("Making alchemy out of {} server playlist songs".format(len(playlistSongIDs)))
 alchemySongs = audiomuse.alchemy(addSongs=playlistSongIDs, songLimit=(alchemySongAmount * 5))
 print("Will try to get {} songs out of {} alchemy options returned".format(alchemySongAmount, len(alchemySongs)))
@@ -202,7 +202,7 @@ alchemySongsAdded = 0
 for song in alchemySongs:
     try:
         allowed = True
-        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+        jellyfinItem = jellyfin.item(host=playlistBuildingUser.host, token=playlistBuildingUser.token, userID=playlistBuildingUser.id, itemID=song["item_id"])
         if albumsUsed.count(jellyfinItem.get("Album", "none")) >= familyLimits["sameAlbumLimit"]:
             allowed = False
         for artist in jellyfinItem["Artists"]:
@@ -227,6 +227,11 @@ if len(playlistSongIDs) == 0:
     print("Somehow, after all this we've got 0 songs for the Family Blend. Something has probably gone wrong.")
     sys.exit(1)
     
+# Now we actually build the server playlist. It's a public playlist
+# that everyone can edit.
+editingUsers = []
 for userInfo in users:
-    jellyfin.playlistSetup(host=userInfo.host, name=serverPlaylistName, token=userInfo.token, userID=userInfo.id, songs=playlistSongIDs, verbose=False)
-    common.setPlaylistBuildTime(timestamp=currentTimeStamp, name=serverPlaylistName, userID=userInfo.id, build=True, reason=reason)
+    editingUsers.append(userInfo.id)
+
+jellyfin.playlistSetup(host=playlistBuildingUser.host, name=serverPlaylistName, token=playlistBuildingUser.token, userID=playlistBuildingUser.id, editingUsers=editingUsers, public=True, songs=playlistSongIDs, verbose=False)
+common.setPlaylistBuildTime(timestamp=currentTimeStamp, name=serverPlaylistName, userID=userInfo.id, build=True, reason=reason)
