@@ -234,4 +234,6 @@ for userInfo in users:
     editingUsers.append(userInfo.id)
 
 jellyfin.playlistSetup(host=playlistBuildingUser.host, name=serverPlaylistName, token=playlistBuildingUser.token, userID=playlistBuildingUser.id, editingUsers=editingUsers, public=True, songs=playlistSongIDs, verbose=False)
-common.setPlaylistBuildTime(timestamp=currentTimeStamp, name=serverPlaylistName, userID=userInfo.id, build=True, reason=reason)
+
+for userInfo in users:
+    common.setPlaylistBuildTime(timestamp=currentTimeStamp, name=serverPlaylistName, userID=userInfo.id, build=True, reason=reason)
