@@ -1,5 +1,6 @@
 # My Custom Ignores
 .env
+AGENTS.local.md
 
 custodian/custom-jobs/*.py
 !custodian/custom-jobs/.gitkeep
