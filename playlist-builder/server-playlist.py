@@ -89,7 +89,7 @@ for userInfo in users:
         try:
             songIds = []
             songIds.append(song["Id"])
-            songIds.append(song["AlbumId"])
+            songIds.append(song.get("AlbumId", "0"))
             for genre in song.get("GenreItems", []):
                 songIds.append(genre["Id"])
             for artist in song["ArtistItems"]:
