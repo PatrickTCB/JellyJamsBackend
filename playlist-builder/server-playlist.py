@@ -181,8 +181,9 @@ for userInfo in users:
             print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
             allowed = False
         if allowed:
-            albumsUsed.append(song["album"])
-            artistsUsed.append(song["author"])
+            albumsUsed.append(jellyfinItem["Album"])
+            for artist in jellyfinItem["Artists"]:
+                artistsUsed.append(artist)
             userSongs.append(song["item_id"])
     if len(userSongs) > songsPerUser:
         playlistSongIDs.extend(random.sample(userSongs, songsPerUser))

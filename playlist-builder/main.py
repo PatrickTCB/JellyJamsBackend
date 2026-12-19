@@ -188,8 +188,9 @@ for playlist in playlists:
                     if song["item_id"] in playlistSongIDs:
                         allowed = False
                     if allowed:
-                        albumsUsed.append(song["album"])
-                        artistsUsed.append(song["author"])
+                        albumsUsed.append(jellyfinItem["Album"])
+                        for artist in jellyfinItem["Artists"]:
+                            artistsUsed.append(artist)
                         playlistSongIDs.append(song["item_id"])
                 except Exception:
                     traceback.print_exc()
@@ -256,8 +257,9 @@ for playlist in playlists:
                     if alchemySongCount >= alchemySongAmount:
                         allowed = False
                     if allowed:
-                        albumsUsed.append(song["album"])
-                        artistsUsed.append(song["author"])
+                        albumsUsed.append(jellyfinItem["Album"])
+                        for artist in jellyfinItem["Artists"]:
+                            artistsUsed.append(artist)
                         playlistSongs.append(song["item_id"])
                         alchemySongCount = alchemySongCount + 1
                 except Exception as e:
