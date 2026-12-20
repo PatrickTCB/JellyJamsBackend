@@ -527,7 +527,7 @@ def playlistSetup(host:str, token:str, userID:str, name:str, songs:list, public:
                 if uid not in editingUsersFoundDict.keys():
                     permissionsMatch = False
                 else:
-                    if editingUsersFoundDict[uid]["CanEdit"] == False:
+                    if editingUsersFoundDict[uid] == False:
                         permissionsMatch = False
             if permissions["OpenAccess"] != public:
                 permissionsMatch = False
