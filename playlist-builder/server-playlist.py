@@ -218,7 +218,7 @@ for song in alchemySongs:
         print("Couldn't parse {}. It's therefore not allowed.\n{}".format(song["item_id"], e))
         allowed = False
     if allowed:
-        albumsUsed.append(jellyfinItem["Album"])
+        albumsUsed.append(jellyfinItem.get("Album", "none"))
         for artist in jellyfinItem["Artists"]:
             artistsUsed.append(artist)
         playlistSongIDs.append(song["item_id"])
