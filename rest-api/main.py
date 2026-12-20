@@ -397,6 +397,8 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
             favs.append(song["Id"])
         if len(favs) > 1:
             alchemySongIDs = random.sample(favs, 2)
+        else:
+            alchemySongIDs = favs
     if len(alchemySongIDs) > songLimit:
         return random.sample(alchemySongIDs, songLimit)
     else:
