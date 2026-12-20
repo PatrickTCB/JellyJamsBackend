@@ -101,7 +101,7 @@ for playlist in playlists:
                         if playlist["recents"] != "true":
                             allowed = False
                     except Exception as e:
-                        print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
+                        print("Couldn't figure out if {} is allowed or not.\n{}".format(song["Name"], e))
                         allowed = False
                     if allowed:
                         albumsUsed.append(song["Album"])
@@ -148,7 +148,7 @@ for playlist in playlists:
                     if song["Id"] in playlistSongIDs:
                         allowed = False
                 except Exception as e:
-                    print("Couldn't figure out if {} is allowed or not.\n".format(song["Name"], e))
+                    print("Couldn't figure out if {} is allowed or not.\n{}".format(song["Name"], e))
                     allowed = False
                 if allowed:
                     albumsUsed.append(song["Album"])
