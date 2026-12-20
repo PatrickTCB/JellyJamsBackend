@@ -52,10 +52,10 @@ for user in users:
             reason = "Existing version is {} seconds old".format(playlistAge)
         else:
             reason = "Exsisting playlist is fresh."
+            buildPlaylist = False
     else:
         buildPlaylist = True
         reason = "Playlist {} doesn't currently exist".format(serverPlaylistName)
-    
 if buildPlaylist == False:
     print("Not building playlist due to reason: {}".format(reason))
     exitCode = 0
@@ -218,8 +218,9 @@ for song in alchemySongs:
         print("Couldn't parse {}. It's therefore not allowed.\n{}".format(song["item_id"], e))
         allowed = False
     if allowed:
-        albumsUsed.append(song["album"])
-        artistsUsed.append(song["author"])
+        albumsUsed.append(jellyfinItem["Album"])
+        for artist in jellyfinItem["Artists"]:
+            artistsUsed.append(artist)
         playlistSongIDs.append(song["item_id"])
         alchemySongsAdded = alchemySongsAdded + 1
 
