@@ -630,11 +630,11 @@ async def delete_user(requset:Request,response: Response, userName:str, userID:s
         return r
     # User does not exist
     print("Deleting user {}.".format(userID))
-    user = jellyfin.credentialCheck(host=jellyfinHost, token=userInfo.token, userID=userID)
+    user = jellyfin.credentialCheck(host=userInfo.host, token=userInfo.token, userID=userID)
     if "Id" in user.keys():
         if user["Id"] == userID:
             print("Credentials for {} seem valid and will be deleted.".format(userName))
-            deleteUser(userID=userID, userName=userName, userToken=userInfo.token, jellyfinHost=jellyfinHost)
+            deleteUser(userID=userID, userName=userName, userToken=userInfo.token, jellyfinHost=userInfo.host)
             r = UserCreated()
             r.User = userName
             r.Created = False
