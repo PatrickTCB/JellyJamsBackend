@@ -225,7 +225,7 @@ def songPlayCount(host:str, token:str, userID:str, itemId:str, includePartial:bo
         i = 0
         e = {}
         for line in result:
-            e[j["colums"][i]] = line
+            e[j["columns"][i]] = line
             i = i + 1
         playList.append(e)
     if verbose:
