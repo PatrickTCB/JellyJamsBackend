@@ -120,9 +120,9 @@ def instantPlaylist(query:str, limit:int) -> list:
     }
     url = "{}{}".format(host, path)
     r = requests.post(url=url, headers=headers, cookies=cookies, json=body)
-    resp = str(r.text.split("\n")[-3]).replace("data: ", "")
     if r.status_code != 200:
         print("ERROR: audiomuse response {}\n{}".format(r.status_code, r.text))
+    resp = str(r.text.split("\n")[-3]).replace("data: ", "")
     jr = json.loads(resp)
     if "query_results" in jr["response"]:
         if jr["response"]["query_results"] != None:
