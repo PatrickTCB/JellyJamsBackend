@@ -15,7 +15,8 @@ def serverPlaylistUsers() -> List[UserInfo]:
     users = []
     for row in r:
         user = common.getUserInfo(userID=row["userID"])
-        users.append(user)
+        if user != None:
+            users.append(user)
     return users
 
 users = serverPlaylistUsers()
