@@ -154,7 +154,7 @@ def artistSearch(query:str, limit:int=20) -> dict:
     else:
         rj = r.json()
         for artist in rj:
-            if artist["artist"] == "query":
+            if artist["artist"] == query:
                 return artist
         return {}
 
