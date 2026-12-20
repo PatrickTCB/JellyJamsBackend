@@ -814,7 +814,7 @@ async def text_to_tunes(request:Request, userID:str, query:str, limit:int=50) ->
 async def family_blend_status(request:Request, userID:str):
     userInfo = common.getUserInfo(userID=userID)
     if userInfo is None:
-        print("Can't sign {} up for the Family Blend as it looks like {} doesn't exist.".format(userID, userID))
+        print("Can't get the sign up status for {} and then server playlist as it looks like {} doesn't exist.".format(userID, userID))
         raise HTTPException(status_code=401, detail="User {} does not seem to exist".format(userID))
     # User does exist
     r = UserServerPlaylistStatus()
@@ -839,7 +839,7 @@ async def family_blend_signup(request:Request, userID:Annotated[str, Form()]):
 async def family_blend_removal(request:Request, userID:str):
     userInfo = common.getUserInfo(userID=userID)
     if userInfo is None:
-        print("Can't sign {} up for the Family Blend as it looks like {} doesn't exist.".format(userID, userID))
+        print("Can't remove {} from the server playlist as it looks like {} doesn't exist.".format(userID, userID))
         raise HTTPException(status_code=401, detail="User {} does not seem to exist".format(userID))
     # User does exist
     serverPlaylistRemoval(userID=userID)
