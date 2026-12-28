@@ -1,6 +1,12 @@
 from datetime import datetime
+from pathlib import Path
 
 from lib import db
+
+def clearSimilarityInfo():
+    for tableName in ['SongVectors','AlbumVectors','ArtistVectors','Similarity','AnalyzerStatus']:
+        q = 'DELETE FROM {}'.format(tableName)
+        db.delete(query=q, datatuple=(), tableName=tableName)
 
 print("Container starting at {} and running the initial DB custodial work.".format(int(datetime.now().timestamp())))
 # At startup make sure the db and required tables all exist
@@ -41,6 +47,16 @@ db.indexedTable(tableName="Lyrics", indexedColumns=lyricsIndexdColumns, unindexe
 # Listening session table
 listeningSessionColumns = ["userID", "listeningSession", "albumID", "timestamp"]
 db.table(tableName="ListeningSessions", tableColumns=listeningSessionColumns)
+# Maybe clear similarity info
+triggerFile = "/data/wipe-similarity"
+if Path(triggerFile).is_file():
+    print("Deleting all similarity info as requested")
+    try:
+        clearSimilarityInfo()
+    except Exception as e:
+        print("Error attempting to delete all similarity info\n{}".format(e))
+    finally:
+        Path(triggerFile).unlink()
 # Create 'SongVectors' table for the similarity engine
 songVectorsColumns = ["itemID", "artistID", "albumID", "vector", "timestamp"]
 db.table(tableName="SongVectors", tableColumns=songVectorsColumns)
