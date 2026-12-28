@@ -5,7 +5,7 @@ import traceback
 
 from datetime import datetime
 
-from lib import audiomuse, jellyfin, db, common
+from lib import jellyfin, db, common, similarity
 from lib.common import UserInfo
 
 userCount = common.getUserCount()
@@ -156,13 +156,13 @@ for playlist in playlists:
                         artistsUsed.append(artist)
                     playlistSongIDs.append(song["Id"])
             # Fingerprint songs
-            songs = audiomuse.sonicFingerprint(userID=userInfo.id, userToken=userInfo.token, songCount=int(playlist["songCount"]))
-            print("Got back {} tracks from audiomuse".format(len(songs)))
+            songs = similarity.fingerprint(user=userInfo, limit=playlist["songCount"])
+            print("Got back {} tracks from similarity db".format(len(songs)))
             random.shuffle(songs)
             for song in songs:
                 try:
                     allowed = True
-                    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+                    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song)
                     songIds = []
                     songIds.append(jellyfinItem["Id"])
                     songIds.append(jellyfinItem["AlbumId"])
@@ -185,13 +185,13 @@ for playlist in playlists:
                             allowed = False
                     if playlist["fingerprint"] != "true":
                         allowed = False
-                    if song["item_id"] in playlistSongIDs:
+                    if song in playlistSongIDs:
                         allowed = False
                     if allowed:
                         albumsUsed.append(jellyfinItem["Album"])
                         for artist in jellyfinItem["Artists"]:
                             artistsUsed.append(artist)
-                        playlistSongIDs.append(song["item_id"])
+                        playlistSongIDs.append(song)
                 except Exception:
                     traceback.print_exc()
                     print("Couldn't parse: {}".format(json.dumps(song)))
@@ -221,7 +221,7 @@ for playlist in playlists:
             # we do some alchemy to get what else we need. Can't use what is in
             # the playlist so far, as the user might have set alchemy to 100%
             try:
-                alchemySongs = audiomuse.alchemy(addSongs=alchemyInputs, songLimit=(alchemySongAmount * 5))
+                alchemySongs = similarity.alchemy(positiveIDs=alchemyInputs, negativeIDs=[], limit=(alchemySongAmount * 5))
             except Exception as e:
                 print("Error: Couldn't get alchemy songs\n{}".format(e))
                 alchemySongs = []
@@ -230,7 +230,7 @@ for playlist in playlists:
             for song in alchemySongs:
                 try:
                     allowed = True
-                    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+                    jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song)
                     songIds = []
                     songIds.append(jellyfinItem["Id"])
                     songIds.append(jellyfinItem["AlbumId"])
@@ -252,7 +252,7 @@ for playlist in playlists:
                     for artist in jellyfinItem["Artists"]:
                         if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
                             allowed = False
-                    if song["item_id"] in playlistSongs:
+                    if song in playlistSongs:
                         allowed = False
                     if alchemySongCount >= alchemySongAmount:
                         allowed = False
@@ -260,7 +260,7 @@ for playlist in playlists:
                         albumsUsed.append(jellyfinItem["Album"])
                         for artist in jellyfinItem["Artists"]:
                             artistsUsed.append(artist)
-                        playlistSongs.append(song["item_id"])
+                        playlistSongs.append(song)
                         alchemySongCount = alchemySongCount + 1
                 except Exception as e:
                     traceback.print_exc()

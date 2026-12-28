@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from typing import Annotated, List
 from zoneinfo import ZoneInfo
 
-from lib import db, jellyfin, audiomuse, common
+from lib import db, jellyfin, common, similarity
 from lib.common import UserInfo, PlaylistInfo
 
 class ErrorResponse(BaseModel):
@@ -238,7 +238,24 @@ def getJellyfinSimilarArtists(userInfo: UserInfo, artistID:str) -> list:
         similarArtists.append(artist)
     return similarArtists
 
-def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
+def addListenSessionAlbum(user: UserInfo, sessionId:str, albumId:str):
+    now = int(datetime.now().timestamp())
+    tableName = "ListeningSessions"
+    q = "INSERT INTO {} VALUES(?,?,?,?)".format(tableName)
+    d = (user.id,sessionId,albumId,now)
+    db.insert(query=q, datatuple=d, tableName=tableName)
+
+def getListenSessionAlbums(sessionId:str) -> list:
+    sessionAlbums = []
+    tableName = "ListeningSessions"
+    q = "SELECT * FROM {} WHERE listeningSession = ? ORDER BY timestamp DESC"
+    d = (sessionId,)
+    r = db.select(query=q, datatuple=d, tableName=tableName)
+    for row in r:
+        sessionAlbums.append(row["albumID"])
+    return sessionAlbums
+
+def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
     nextAlbumID = ""
     userBans = common.getUserBans(userID=userInfo.id)
     # First, get the album the user is currently listening too
@@ -249,6 +266,9 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
         # good to be able to actually do something
         print("For some reason id '{}' ('{}') is a '{}' instead of a 'MusicAlbum'".format(albumID, albumInfo["Name"], albumInfo["Type"]))
     else:
+        # Save this album into the sessions listened to albums
+        if listeningSession != "":
+            addListenSessionAlbum(user=userInfo, sessionId=listeningSession, albumId=albumID)
         # Got the album, and have confirmed it's an album
         # Option 1 for the next album is just the next album
         # that artist released
@@ -277,60 +297,98 @@ def getNextAlbum(userInfo:UserInfo, albumID:str) -> str:
                 # it'll be this artists next album, and that's what
                 # we should return
                 foundCurrent = True
-        try:
-            # At this point in the code path, there is no valid "next"
-            # album by this artist. So I'll get a random album from 
-            # a similar artist
-            if "AlbumArtist" in albumInfo.keys():
-                similarArtists = audiomuse.similarArtists(artistName=albumInfo["AlbumArtist"], numberOfArtists=10)
+        # At this point in the code path, there is no valid "next"
+        # album by this artist. So I'll get a random album from 
+        # a similar artist or something based on what they've been
+        # listening too
+        needNewAlbum = True
+        if listeningSession != "none":
+            previousAlbums = getListenSessionAlbums(sessionId=listeningSession)
+            similarAlbumsMetaList = []
+            for album in previousAlbums:
+                neighbours = similarity.getNeighbours(itemID=album, allowSameAlbum=False, allowSameArtist=False, limit=10)
+                
+                similarAlbumsMetaList.append(list(neighbours.keys()))
+            sets = [set(s) for s in similarAlbumsMetaList[1:]]
+            totalAlbumsChecked = sum(len(s) for s in similarAlbumsMetaList)
+            mostCommonAlbums = [x for x in similarAlbumsMetaList[0] if all(x in s for s in sets)]
+            if len(mostCommonAlbums) > 0:
+                print("Looks like {} is a close neigbour to all {} albums listened to in this session so far.".format(mostCommonAlbums[0], len(previousAlbums)))
+                nextAlbumID = mostCommonAlbums[0]
+                needNewAlbum = False
+            else:
+                print("So far this session has had {} albums, but I couldn't find one that was a neighbour to any of them. I found {} neigbours to look in to.".format(len(previousAlbums), totalAlbumsChecked))
+        if needNewAlbum:
+            if "ParentId" in albumInfo.keys():
+                similarArtistIDs = similarity.items(itemID=albumInfo["ParentId"], sameAlbum=False, sameArtist=False, limit=10)
+                similarArtists = []
+                for artistID in similarArtistIDs:
+                    artist = {}
+                    artist["artist_id"] = artistID
+                    artistTracks = 0
+                    artistExtraParams = {
+                        "parentId": artistID,
+                        "sortOrder": "Ascending",
+                        "includeItemTypes": "MusicAlbum",
+                        "sortBy": "PremiereDate"
+                    }
+                    artistAlbums = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=artistExtraParams)
+                    for album in artistAlbums["Items"]:
+                        albumExtraParams = {
+                            "parentId": album["Id"],
+                            "sortOrder": "Ascending",
+                            "includeItemTypes": "Audio",
+                            "sortBy": "IndexNumber"
+                        }
+                        albumTracks = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=albumExtraParams)
+                        artistTracks = artistTracks + len(albumTracks["Items"])
+                    artist["track_count"] = artistTracks
+                    similarArtists.append(artist)
             else:
                 similarArtists = []
-        except Exception as e:
-            print("Couldn't get similar artists from audiomuse. I'll try getting them from Jellyfin.")
-            similarArtists = []
-        if len(similarArtists) == 0:
-            similarArtists = getJellyfinSimilarArtists(userInfo=userInfo, artistID=albumInfo["ParentId"])
-            print("Got {} similar artists from Jellyfin.".format(len(similarArtists)))
-        candidateAlbums = []
-        print("Found {} similar artists. Checking for albums with at least 5 songs.".format(len(similarArtists)))
-        for artist in similarArtists:
-            # Respect the user's bans
-            bannedArtist = bool(artist["artist_id"] in userBans)
-            # Some artists only have one song, and not an album.
-            # So limit it to artists with at least 5 songs means
-            # we won't just end up in a loop of constantly adding
-            # only one or two songs instead of an album.
-            if artist["track_count"] > 5 and bannedArtist == False:
-                artistExtraParams = {
-                    "parentId": artist["artist_id"],
-                    "sortOrder": "Ascending",
-                    "includeItemTypes": "MusicAlbum",
-                    "sortBy": "PremiereDate"
-                }
-                artistAlbums = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=artistExtraParams)
-                for album in artistAlbums["Items"]:
-                    albumExtraParams = {
-                        "parentId": album["Id"],
+            if len(similarArtists) == 0:
+                similarArtists = getJellyfinSimilarArtists(userInfo=userInfo, artistID=albumInfo["ParentId"])
+                print("Got {} similar artists from Jellyfin.".format(len(similarArtists)))
+            candidateAlbums = []
+            print("Found {} similar artists. Checking for albums with at least 5 songs.".format(len(similarArtists)))
+            for artist in similarArtists:
+                # Respect the user's bans
+                bannedArtist = bool(artist["artist_id"] in userBans)
+                # Some artists only have one song, and not an album.
+                # So limit it to artists with at least 5 songs means
+                # we won't just end up in a loop of constantly adding
+                # only one or two songs instead of an album.
+                if artist["track_count"] > 5 and bannedArtist == False:
+                    artistExtraParams = {
+                        "parentId": artist["artist_id"],
                         "sortOrder": "Ascending",
-                        "includeItemTypes": "Audio",
-                        "sortBy": "IndexNumber"
+                        "includeItemTypes": "MusicAlbum",
+                        "sortBy": "PremiereDate"
                     }
-                    albumTracks = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=albumExtraParams)
-                    # Respect the users bans
-                    # For now, I allow an album with one or more
-                    # banned songs to come up next, because the album
-                    # itself isn't banned, just the song. 
-                    # This might change later depending on how it feels
-                    # to use
-                    bannedAlbum = bool(album["Id"] in userBans)
-                    # Same logic as the artist song check.
-                    # No point sending a small album back to just
-                    # do this again
-                    if len(albumTracks["Items"]) > 5 and bannedAlbum == False:
-                        candidateAlbums.append(album["Id"])
-        print("Found {} candidate albums from the artists.".format(len(candidateAlbums)))
-        if len(candidateAlbums) > 0:
-            nextAlbumID = random.choice(candidateAlbums)
+                    artistAlbums = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=artistExtraParams)
+                    for album in artistAlbums["Items"]:
+                        albumExtraParams = {
+                            "parentId": album["Id"],
+                            "sortOrder": "Ascending",
+                            "includeItemTypes": "Audio",
+                            "sortBy": "IndexNumber"
+                        }
+                        albumTracks = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=albumExtraParams)
+                        # Respect the users bans
+                        # For now, I allow an album with one or more
+                        # banned songs to come up next, because the album
+                        # itself isn't banned, just the song. 
+                        # This might change later depending on how it feels
+                        # to use
+                        bannedAlbum = bool(album["Id"] in userBans)
+                        # Same logic as the artist song check.
+                        # No point sending a small album back to just
+                        # do this again
+                        if len(albumTracks["Items"]) > 5 and bannedAlbum == False:
+                            candidateAlbums.append(album["Id"])
+            print("Found {} candidate albums from the artists.".format(len(candidateAlbums)))
+            if len(candidateAlbums) > 0:
+                nextAlbumID = random.choice(candidateAlbums)
     return nextAlbumID
     
 def getTracksIDsFromAlbum(userInfo:UserInfo, albumID:str) -> list:
@@ -360,15 +418,15 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
         else:
             alchemySubtract.append(song)
     try:
-        alchemySongs = audiomuse.alchemy(addSongs=alchemyAdd, subtractSongs=alchemySubtract, songLimit=(int(songLimit * 2)))
+        alchemySongs = similarity.alchemy(positiveIDs=alchemyAdd, negativeIDs=alchemySubtract, limit=(int(songLimit * 2)))
     except Exception as e:
-        print("Couldn't get alchemy songs from audiomuse. Check the logs of that container")
+        print("Couldn't get alchemy songs from the similarity db. Check the logs of that container")
         alchemySongs = []
     alchemySongIDs = []
     for song in alchemySongs:
         # Respect the user's bans
         banned = False
-        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song)
         songIds = []
         songIds.append(jellyfinItem["Id"])
         songIds.append(jellyfinItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
@@ -387,7 +445,7 @@ def alchemySongs(userInfo:UserInfo, sourceSongs:list[str], songLimit:int):
             except Exception as e:
                 print("Couldn't properly right error message about skipping: {}\n{}".format(song, e))
         else:
-            alchemySongIDs.append(song["item_id"])
+            alchemySongIDs.append(song)
     if len(alchemySongIDs) == 0:
         print("Ended with 0 permitted alchemy songs.")
         print("Grabbing 2 favourites")
@@ -523,7 +581,7 @@ async def extend_queue(request:Request, userID:str, existingQueue:str) -> Extend
     return r
 
 @app.get("/extend-queue-by-album", response_model=ExtendedQueue, responses={404: {"description": "User not found", "model": ErrorResponse}})
-async def extend_queue_by_album(request:Request, userID:str, currentAlbumID:str) -> ExtendedQueue:
+async def extend_queue_by_album(request:Request, userID:str, currentAlbumID:str, listeningSession:str="none") -> ExtendedQueue:
     # Check to see if the user exists
     userInfo = common.getUserInfo(userID)
     nextAlbumTracks = []
@@ -533,7 +591,7 @@ async def extend_queue_by_album(request:Request, userID:str, currentAlbumID:str)
     # User does exist
     # Now the user is listening to an album, and wants another one to
     # listen to next. 
-    nextAlbum = getNextAlbum(userInfo=userInfo, albumID=currentAlbumID)
+    nextAlbum = getNextAlbum(userInfo=userInfo, albumID=currentAlbumID, listeningSession=listeningSession)
     print("Got '{}' by as the next album due up".format(nextAlbum))
     if nextAlbum != "":
         nextAlbumTracks = getTracksIDsFromAlbum(userInfo=userInfo, albumID=nextAlbum)
@@ -764,50 +822,6 @@ async def get_bans(request:Request, userID:str):
     r.AlreadyBanned = True
     r.Items = bannedItems
     r.Success = True
-    return r
-
-@app.get("/text-to-tunes", response_model=ExtendedQueue, responses={404: {"description": "User not found", "model": ErrorResponse}})
-async def text_to_tunes(request:Request, userID:str, query:str, limit:int=50) -> ExtendedQueue:
-    # Check to see if the user exists
-    userInfo = common.getUserInfo(userID)
-    userBans = common.getUserBans(userID=userID)
-    if userInfo is None:
-        print("User {} could not be found".format(userID))
-        raise HTTPException(status_code=404, detail="User {} not found".format(userID))
-    # User does exist
-    try:
-        alchemySongs = audiomuse.instantPlaylist(query=query, limit=limit)
-    except Exception as e:
-        print("Couldn't get any songs from audiomuse. Check the logs there.{}\n".format(e))
-        alchemySongs = []
-    alchemySongIDs = []
-    for song in alchemySongs:
-        # Respect the user's bans
-        banned = False
-        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
-        songIds = []
-        songIds.append(jellyfinItem["Id"])
-        songIds.append(jellyfinItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
-        for genre in jellyfinItem.get("GenreItems", []):
-            songIds.append(genre["Id"])
-        for artist in jellyfinItem["ArtistItems"]:
-            songIds.append(artist["Id"])
-        for albumArtist in jellyfinItem["AlbumArtists"]:
-            songIds.append(albumArtist["Id"])
-        if any(item in songIds for item in userBans):
-            print("{} isn't allowed in lists for {}.".format(jellyfinItem["Name"], userInfo.name))
-            banned = True
-        if banned:
-            try:
-                print("Skipping alchemy song '{}' by '{}' because it's banned".format(jellyfinItem["Name"], ", ".join(jellyfinItem["Artists"])))
-            except Exception as e:
-                print("Couldn't properly right error message about skipping: {}\n{}".format(song, e))
-        else:
-            alchemySongIDs.append(song["item_id"])
-    r = ExtendedQueue()
-    r.NewTrackIDs = alchemySongIDs
-    r.Count = len(alchemySongIDs)
-    print("Got {} songs for the query '{}'.".format(len(alchemySongs), query))
     return r
 
 @app.get("/server-playlist", status_code=200, response_model=UserServerPlaylistStatus, responses={401: {"description": "User invalid", "model": ErrorResponse}})

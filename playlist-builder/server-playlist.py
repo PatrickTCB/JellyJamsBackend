@@ -5,7 +5,7 @@ import sys
 from datetime import datetime
 from typing import List
 
-from lib import audiomuse, jellyfin, db, common
+from lib import jellyfin, db, common, similarity
 from lib.common import UserInfo
 
 def serverPlaylistUsers() -> List[UserInfo]:
@@ -152,12 +152,12 @@ for userInfo in users:
                 artistsUsed.append(artist)
             userSongs.append(song["Id"])
     # Fingerprint songs
-    songs = audiomuse.sonicFingerprint(userID=userInfo.id, userToken=userInfo.token, songCount=int(songsPerUser))
-    print("Got back {} tracks from audiomuse".format(len(songs)))
+    songs = similarity.fingerprint(user=userInfo, limit=int(songsPerUser))
+    print("Got back {} tracks from similarity db".format(len(songs)))
     random.shuffle(songs)
     for song in songs:
         allowed = True
-        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song["item_id"])
+        jellyfinItem = jellyfin.item(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=song)
         try:
             songIds = []
             songIds.append(jellyfinItem["Id"])
@@ -176,16 +176,16 @@ for userInfo in users:
             for artist in jellyfinItem["Artists"]:
                 if artistsUsed.count(artist) >= userLimits["sameArtistLimit"]:
                     allowed = False
-            if (song["item_id"] in playlistSongIDs) or (song["item_id"] in userSongs):
+            if (song in playlistSongIDs) or (song in userSongs):
                 allowed = False
         except Exception as e:
-            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song["item_id"], e))
+            print("Couldn't parse ban logic for {}. It will be treated as banned.\n{}".format(song, e))
             allowed = False
         if allowed:
             albumsUsed.append(jellyfinItem["Album"])
             for artist in jellyfinItem["Artists"]:
                 artistsUsed.append(artist)
-            userSongs.append(song["item_id"])
+            userSongs.append(song)
     if len(userSongs) > songsPerUser:
         playlistSongIDs.extend(random.sample(userSongs, songsPerUser))
     else:
@@ -198,30 +198,30 @@ for userInfo in users:
 # picking one.
 playlistBuildingUser = users[0]
 print("Making alchemy out of {} server playlist songs".format(len(playlistSongIDs)))
-alchemySongs = audiomuse.alchemy(addSongs=playlistSongIDs, songLimit=(alchemySongAmount * 5))
+alchemySongs = similarity.alchemy(positiveIDs=playlistSongIDs, negativeIDs=[], limit=(alchemySongAmount * 5))
 print("Will try to get {} songs out of {} alchemy options returned".format(alchemySongAmount, len(alchemySongs)))
 alchemySongsAdded = 0
 for song in alchemySongs:
     try:
         allowed = True
-        jellyfinItem = jellyfin.item(host=playlistBuildingUser.host, token=playlistBuildingUser.token, userID=playlistBuildingUser.id, itemID=song["item_id"])
+        jellyfinItem = jellyfin.item(host=playlistBuildingUser.host, token=playlistBuildingUser.token, userID=playlistBuildingUser.id, itemID=song)
         if albumsUsed.count(jellyfinItem.get("Album", "none")) >= familyLimits["sameAlbumLimit"]:
             allowed = False
         for artist in jellyfinItem["Artists"]:
             if artistsUsed.count(artist) >= familyLimits["sameArtistLimit"]:
                 allowed = False
-        if song["item_id"] in playlistSongIDs:
+        if song in playlistSongIDs:
             allowed = False
         if alchemySongsAdded >= alchemySongAmount:
             allowed = False
     except Exception as e:
-        print("Couldn't parse {}. It's therefore not allowed.\n{}".format(song["item_id"], e))
+        print("Couldn't parse {}. It's therefore not allowed.\n{}".format(song, e))
         allowed = False
     if allowed:
         albumsUsed.append(jellyfinItem.get("Album", "none"))
         for artist in jellyfinItem["Artists"]:
             artistsUsed.append(artist)
-        playlistSongIDs.append(song["item_id"])
+        playlistSongIDs.append(song)
         alchemySongsAdded = alchemySongsAdded + 1
 
 print("Family blend will now be built out of {} songs after adding {} alchemy songs.".format(len(playlistSongIDs), alchemySongsAdded))
