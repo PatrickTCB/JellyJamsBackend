@@ -1,8 +1,16 @@
+import json
+import math
 import sys
 from difflib import SequenceMatcher
 from pydantic import BaseModel
+from typing import Literal
 
 from lib import db, jellyfin
+
+class AnalyzerStatus:
+    running:bool
+    job:str
+    timestamp:int
 
 class UserInfo:
     name:str
@@ -169,3 +177,48 @@ def setPlaylistBuildTime(timestamp:int, name:str, userID:str, build:bool, reason
     q = "INSERT INTO PlaylistBuilds VALUES(?,?,?,?,?)"
     d = (timestamp, name, userID, build, reason,)
     r = db.insert(query=q, datatuple=d, tableName="PlaylistBuilds")
+    
+def getExistingVectors(vType: Literal["Song", "Album", "Artist"]) -> dict:
+    tableName = "{}Vectors".format(vType)
+    q = "SELECT * FROM {}".format(tableName)
+    d = ()
+    r = db.select(query=q, datatuple=d, tableName=tableName)
+    vectors = {}
+    for row in r:
+        row["vector"] = json.loads(row["vector"])
+        vectors[row["itemID"]] = row
+    return vectors
+
+def vectorNormalize(vector:list) -> list:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm == 0:
+        return vector
+    return [x / norm for x in vector]
+
+def cosineSimilarity(a:list, b:list) -> float:
+    a = vectorNormalize(a)
+    b = vectorNormalize(b)
+    dotProduct = sum(x * y for x, y in zip(a, b))
+    normA = math.sqrt(sum(x * x for x in a))
+    normB = math.sqrt(sum(x * x for x in b))
+    if normA == 0 or normB == 0:
+        return 0.0
+    return dotProduct / (normA * normB)
+
+def getAnalyzerStatus(job:str="") -> AnalyzerStatus | None:
+    tableName = "AnalyzerStatus"
+    if job != "":
+        q = "SELECT * FROM {} WHERE job = ? ORDER BY timestamp DESC LIMIT 1".format(tableName)
+        d = (job,)
+    else:
+        q = "SELECT * FROM {} ORDER BY timestamp DESC LIMIT 1".format(tableName)
+        d = ()
+    r = db.select(query=q, datatuple=d, tableName=tableName)
+    if len(r) > 0:
+        status = AnalyzerStatus()
+        status.running = r[0]["running"]
+        status.job = r[0]["job"]
+        status.timestamp = r[0]["timestamp"]
+        return status
+    else:
+        return None
