@@ -304,20 +304,23 @@ def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
         needNewAlbum = True
         if listeningSession != "":
             previousAlbums = getListenSessionAlbums(sessionId=listeningSession)
-            similarAlbumsMetaList = []
-            for album in previousAlbums:
-                neighbours = similarity.getNeighbours(itemID=album, allowSameAlbum=False, allowSameArtist=False, limit=10)
-                
-                similarAlbumsMetaList.append(list(neighbours.keys()))
-            sets = [set(s) for s in similarAlbumsMetaList[1:]]
-            totalAlbumsChecked = sum(len(s) for s in similarAlbumsMetaList)
-            mostCommonAlbums = [x for x in similarAlbumsMetaList[0] if all(x in s for s in sets)]
-            if len(mostCommonAlbums) > 0:
-                print("Looks like {} is a close neigbour to all {} albums listened to in this session so far.".format(mostCommonAlbums[0], len(previousAlbums)))
-                nextAlbumID = mostCommonAlbums[0]
-                needNewAlbum = False
-            else:
-                print("So far this session has had {} albums, but I couldn't find one that was a neighbour to any of them. I found {} neigbours to look in to.".format(len(previousAlbums), totalAlbumsChecked))
+            if len(previousAlbums) > 0:
+                similarAlbumsMetaList = []
+                for album in previousAlbums:
+                    neighbours = similarity.getNeighbours(itemID=album, allowSameAlbum=False, allowSameArtist=False, limit=10)
+                    
+                    similarAlbumsMetaList.append(list(neighbours.keys()))
+                sets = [set(s) for s in similarAlbumsMetaList[1:]]
+                totalAlbumsChecked = sum(len(s) for s in similarAlbumsMetaList)
+                mostCommonAlbums = [x for x in similarAlbumsMetaList[0] if all(x in s for s in sets)]
+                if len(mostCommonAlbums) > 0:
+                    print("Looks like {} is a close neigbour to all {} albums listened to in this session so far.".format(mostCommonAlbums[0], len(previousAlbums)))
+                    for albumID in mostCommonAlbums:
+                        if albumID not in userBans:
+                            nextAlbumID = mostCommonAlbums[0]
+                            needNewAlbum = False
+                else:
+                    print("So far this session has had {} albums, but I couldn't find one that was a neighbour to any of them. I found {} neigbours to look in to.".format(len(previousAlbums), totalAlbumsChecked))
         if needNewAlbum:
             if "ParentId" in albumInfo.keys():
                 similarArtistIDs = similarity.items(itemID=albumInfo["ParentId"], sameAlbum=False, sameArtist=False, limit=10)
