@@ -4,6 +4,8 @@ import sqlcipher3
 import sqlite3
 import time
 
+sqlcipher3.register_adapter(bool, int)
+
 class BatchQuery:
     query: str = ""
     dataTuple:tuple = ()
