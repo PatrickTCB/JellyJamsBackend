@@ -302,7 +302,7 @@ def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
         # a similar artist or something based on what they've been
         # listening too
         needNewAlbum = True
-        if listeningSession != "none":
+        if listeningSession != "":
             previousAlbums = getListenSessionAlbums(sessionId=listeningSession)
             similarAlbumsMetaList = []
             for album in previousAlbums:
@@ -581,7 +581,7 @@ async def extend_queue(request:Request, userID:str, existingQueue:str) -> Extend
     return r
 
 @app.get("/extend-queue-by-album", response_model=ExtendedQueue, responses={404: {"description": "User not found", "model": ErrorResponse}})
-async def extend_queue_by_album(request:Request, userID:str, currentAlbumID:str, listeningSession:str="none") -> ExtendedQueue:
+async def extend_queue_by_album(request:Request, userID:str, currentAlbumID:str, listeningSession:str="") -> ExtendedQueue:
     # Check to see if the user exists
     userInfo = common.getUserInfo(userID)
     nextAlbumTracks = []
