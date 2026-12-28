@@ -1,8 +1,3 @@
-import hashlib
-import json
-import os
-import time
-
 from datetime import datetime
 
 from lib import db
@@ -43,4 +38,25 @@ db.table(tableName="CustomJobHash", tableColumns=mixtapeHashColumns)
 lyricsUnindexedColumns = ["id"]
 lyricsIndexdColumns = ["text"]
 db.indexedTable(tableName="Lyrics", indexedColumns=lyricsIndexdColumns, unindexedColumns=lyricsUnindexedColumns)
+# Listening session table
+listeningSessionColumns = ["userID", "listeningSession", "albumID", "timestamp"]
+db.table(tableName="ListeningSessions", tableColumns=listeningSessionColumns)
+# Create 'SongVectors' table for the similarity engine
+songVectorsColumns = ["itemID", "artistID", "albumID", "vector", "timestamp"]
+db.table(tableName="SongVectors", tableColumns=songVectorsColumns)
+# Create 'AlbumVectors' table for the similarity engine
+songVectorsColumns = ["itemID", "artistID", "vector", "timestamp"]
+db.table(tableName="AlbumVectors", tableColumns=songVectorsColumns)
+# Create 'ArtistVectors' table for the similarity engine
+songVectorsColumns = ["itemID", "vector", "timestamp"]
+db.table(tableName="ArtistVectors", tableColumns=songVectorsColumns)
+# Create 'Similarity' table: one row per (item, neighbour); only each
+# item's top-k neighbours are kept, so queries are one indexed lookup
+similarityColumns = ["itemID", "neighbourID", "score", "sameArtist", "sameAlbum", "timestamp"]
+db.table(tableName="Similarity", tableColumns=similarityColumns)
+# db.delete just executes SQL, so it doubles as our DDL runner
+db.delete(query="CREATE INDEX IF NOT EXISTS idxSimilarityItem ON Similarity(itemID)", datatuple=(), tableName="Similarity")
+# Create 'AnalyzerStatus' table for the similarity engine
+songVectorsColumns = ["running", "job", "timestamp"]
+db.table(tableName="AnalyzerStatus", tableColumns=songVectorsColumns)
 # Setup is done, now for the task loop.
