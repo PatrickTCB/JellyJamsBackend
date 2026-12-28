@@ -17,6 +17,7 @@ while true; do
         echo "Starting $job"
         python3 -u "$job"
     done
+    python3 -u db-cleanup.py
     echo "Sleeping for 2m"
     sleep 120
 done
