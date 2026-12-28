@@ -170,7 +170,7 @@ def extractFeatures(audioPath:str, dimensions:int) -> list:
             print("WARNING: NaN in contrast bands for {} - fmin/n_bands exceed Nyquist".format(audioPath))
         tonnetz = librosa.feature.tonnetz(y=y, sr=sr)
         tonnetzMean = numpy.mean(tonnetz, axis=1)[:tonnetzCount]
-        tempo = librosa.feature.rhythm.tempo(y=y, sr=sr)[0]
+        tempo = librosa.feature.tempo(y=y, sr=sr)[0]
         zcrMean = numpy.mean(librosa.feature.zero_crossing_rate(y))
         rolloffMean = numpy.mean(librosa.feature.spectral_rolloff(y=y, sr=sr))
         centroidMean = numpy.mean(librosa.feature.spectral_centroid(y=y, sr=sr))
