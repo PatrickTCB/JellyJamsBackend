@@ -287,6 +287,7 @@ def storeArtistVector(itemID:str, vector:list) ->None:
     batchQueries.append(insertQuery)
 
 def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool=False) -> dict:
+    startTime = int(datetime.now().timestamp())
     print("Analyzing library for {}...".format(userInfo.name))
     existingVectors = common.getExistingVectors(vType="Song")
     print("Found {} existing song vectors".format(len(existingVectors)))
@@ -324,7 +325,19 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
             storeSongVector(item=song, vector=vector)
             analyzed = analyzed + 1
             if analyzed % 10 == 0:
-                print("Analyzed {} songs for {}...".format(analyzed, userInfo.name))
+                timeNow = int(datetime.now().timestamp())
+                timeSoFar = timeNow - startTime
+                secondsPerSong = int(timeSoFar / analyzed)
+                secondsRemaining = int((len(songs) - analyzed) * secondsPerSong)
+                timeRemainingUnit = "seconds"
+                timeRemainingInt = secondsRemaining
+                if timeRemainingInt > 180:
+                    timeRemainingUnit = "minutes"
+                    timeRemainingInt = int(secondsRemaining / 60)
+                    if timeRemainingInt > 100:
+                        timeRemainingUnit = "hours"
+                        timeRemainingInt = int((secondsRemaining / 60) / 60)
+                print("Analyzed {} songs for {}. About {} {} remaining...".format(analyzed, userInfo.name, timeRemainingInt, timeRemainingUnit))
         except Exception as e:
             print("Error analyzing {}: {}".format(songName, e))
             failed = failed + 1
