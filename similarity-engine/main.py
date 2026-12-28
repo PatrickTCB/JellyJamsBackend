@@ -106,7 +106,9 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
     }
     params = {
         "userId": userID,
-        "container": "mp3"
+        "container": "mp3",
+        "audioCodec": "mp3",
+        "maxStreamingBitrate": 320000
     }
     url = "{}{}".format(host, jPath)
     try:
