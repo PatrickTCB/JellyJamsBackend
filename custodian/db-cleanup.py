@@ -4,7 +4,7 @@ from lib import db
 
 tablesToCleanUp = [
     {
-       "tableName": "ListingSessions",
+       "tableName": "ListeningSessions",
        "ageLimit": 172800,
     }
 ]
