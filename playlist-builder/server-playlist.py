@@ -198,7 +198,11 @@ for userInfo in users:
 # picking one.
 playlistBuildingUser = users[0]
 print("Making alchemy out of {} server playlist songs".format(len(playlistSongIDs)))
-alchemySongs = similarity.alchemy(positiveIDs=playlistSongIDs, negativeIDs=[], limit=(alchemySongAmount * 5))
+try:
+    alchemySongs = similarity.alchemy(positiveIDs=playlistSongIDs, negativeIDs=[], limit=(alchemySongAmount * 5))
+except Exception as e:
+    print("Couldn't get alchemy songs.\n{}".format(e))
+    alchemySongs = []
 print("Will try to get {} songs out of {} alchemy options returned".format(alchemySongAmount, len(alchemySongs)))
 alchemySongsAdded = 0
 for song in alchemySongs:
