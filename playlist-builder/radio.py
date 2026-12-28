@@ -51,7 +51,7 @@ def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list,
                     for artist in middleSong["ArtistItems"]:
                         artistsUsed.append(artist["Id"])
                     albumsUsed.append(middleSong.get("AlbumId", "0"))
-            new_songs.append(playlistSongs[-1])
+        new_songs.append(playlistSongs[-1])
         playlistSongs = new_songs
         # Check timeout
         now = int(datetime.now().timestamp())
