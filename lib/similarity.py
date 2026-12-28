@@ -82,8 +82,6 @@ def songJourney(startItem:dict, endItem:dict, allowSameAlbum:bool, allowSameArti
     if startItem["Id"] not in songVectors.keys() or endItem["Id"] not in songVectors.keys():
         print("Could not build journey from {} by {} to {} by {} as one or both lack analysis vectors to compare.".format(startItem["Name"], startItem.get("Artist", "unknown"), endItem["Name"], endItem.get("Artist", "unknown")))
         return []
-    startItem["vector"] = songVectors[startItem["Id"]]
-    endItem["vector"] = songVectors[endItem["Id"]]
     songs = []
     startTime = int(datetime.now().timestamp())
     # Add the first song
@@ -96,24 +94,26 @@ def songJourney(startItem:dict, endItem:dict, allowSameAlbum:bool, allowSameArti
     while len(songs) < limit and timeout == False:
         # Iterate through each pair of songs in the list and 
         # get the song in the middle
-        new_songs = []
+        newSongs = []
         for a, b in zip(songs, songs[1:]):   # each adjacent pair
-            new_songs.append(a)
+            newSongs.append(a)
             middleSong = getMiddleSong(id1=a, id2=b, allowSameArtist=allowSameArtist, allowSameAlbum=allowSameAlbum)
-            if middleSong != None:
-                if middleSong not in usedMiddles:
-                    new_songs.append(middleSong)
-                    usedMiddles.append(middleSong)
-            else:
-                print("Couldn't build a song journey from {} by {} to {} by {}".format(startItem["Name"], startItem.get("Artist", "unknown"), endItem["Name"], endItem.get("Artist", "unknown")))
-                timeout = True
-        songs = new_songs
+            if middleSong != None and middleSong not in usedMiddles and middleSong not in songs:
+                newSongs.append(middleSong)
+                usedMiddles.append(middleSong)
+        # Append the final song once per pass, so every existing song is
+        # kept exactly once and the list can only grow
+        newSongs.append(songs[-1])
+        if len(newSongs) == len(songs):
+            # No pair found a new middle, so no further progress is possible
+            print("No more middle songs found for the journey from {} by {} to {} by {} - returning the {} songs I have.".format(startItem["Name"], startItem.get("Artist", "unknown"), endItem["Name"], endItem.get("Artist", "unknown"), len(songs)))
+            break
+        songs = newSongs
         # Check timeout
         now = int(datetime.now().timestamp())
         if (now - startTime) > timeLimit:
-            print("Attempting to build a journey from {} by {} to {} by {} timed out after {}s.\nReturning the {} songs I've got instead of the {} songs that were requested.".format(startItem["Name"], startItem.get("Artist", "unknown"), endItem["Name"], endItem.get("Artist", "unknown"), timeLimit, (len(songs)+1), limit))
+            print("Attempting to build a journey from {} by {} to {} by {} timed out after {}s.\nReturning the {} songs I've got instead of the {} songs that were requested.".format(startItem["Name"], startItem.get("Artist", "unknown"), endItem["Name"], endItem.get("Artist", "unknown"), timeLimit, len(songs), limit))
             timeout = True
-    songs.append(endItem)
     return songs
 
 def fingerprint(user:common.UserInfo, limit:int=10):

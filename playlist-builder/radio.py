@@ -51,12 +51,12 @@ def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list,
                     for artist in middleSong["ArtistItems"]:
                         artistsUsed.append(artist["Id"])
                     albumsUsed.append(middleSong.get("AlbumId", "0"))
+            new_songs.append(playlistSongs[-1])
         playlistSongs = new_songs
         # Check timeout
         now = int(datetime.now().timestamp())
         if (now - startTime) > timeLimit:
             timeout = True
-    playlistSongs.append(lastItem)
     return playlistSongs
 
 def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourceBands:list, userLimits:dict, limit:int) -> list:
