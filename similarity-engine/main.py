@@ -4,6 +4,7 @@ import math
 import numpy
 import os
 import requests
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -111,6 +112,7 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
         "maxStreamingBitrate": 320000
     }
     url = "{}{}".format(host, jPath)
+    remuxPath = outputPath + ".remux.mp3"
     try:
         r = requests.get(url=url, headers=headers, params=params, stream=True, timeout=60)
         if r.status_code != 200:
@@ -119,10 +121,23 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
         with open(outputPath, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
+        # Jellyfin streams transcoded MP3s while ffmpeg is still writing them,
+        # so the download arrives with a placeholder Xing header (frames=0,
+        # bytes=0) that mpg123 warns about on every decode. Remuxing rewrites
+        # the header from the actual audio and fails on undecodable data.
+        command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", outputPath, "-c", "copy", "-f", "mp3", remuxPath]
+        result = subprocess.run(command, capture_output=True, timeout=60)
+        if result.returncode != 0:
+            print("Error remuxing {}: {}".format(itemID, result.stderr.decode().strip()))
+            return False
+        os.replace(remuxPath, outputPath)
         return True
     except Exception as e:
         print("Error downloading {}: {}".format(itemID, e))
         return False
+    finally:
+        if os.path.exists(remuxPath):
+            os.unlink(remuxPath)
 
 
 def extractFeatures(audioPath:str, dimensions:int) -> list:
