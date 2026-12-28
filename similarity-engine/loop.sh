@@ -1,11 +1,8 @@
 #!/bin/bash
-# These scripts make playlists that are similar to, but not the same as
-# the AudioMuse-AI playlists. Because I want JellyFin to treat them the same
-# as other mixtapes, I append them with _automatic. But that means that 
-# AudioMuse-AI will delete them whenever it rebuilds its automatic playlists
-# Therefore the scripts will check every 2 minutes to make sure the playlists
-# they control still exist, and rebuild them if they don't. They'll also
-# rebuild them if they exist but are over ~23.5h old.
+# The similarity engine bulids vectors for every song,
+# artist, and album. Then those vectors, and their 300
+# closest friends are stored in the db to power smart
+# playlist stuff
 echo "Container started `date`"
 echo "Will sleep for 5 minutes. Giving the db setup a chance to run"
 sleep 300
