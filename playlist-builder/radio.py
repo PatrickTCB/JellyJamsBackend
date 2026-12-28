@@ -7,7 +7,7 @@ import sys
 from collections import Counter
 from datetime import datetime
 
-from lib import audiomuse, db, common, jellyfin
+from lib import db, common, jellyfin, similarity
 
 def resetMixTapes(user:common.UserInfo, playlistSuffix:str, serverPlaylist:str) -> None:
     userPlaylists = jellyfin.getAllPlaylists(host=user.host, token=user.token, userID=user.id)
@@ -16,43 +16,47 @@ def resetMixTapes(user:common.UserInfo, playlistSuffix:str, serverPlaylist:str) 
             if playlistSuffix in playlist["Name"]:
                 jellyfin.deletePlaylist(host=user.host, token=user.token, userID=user.id, playlistID=playlist["Id"])
 
-def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list, userLimits:dict, playlistSongs:list[dict], userBans:list, limit:int):
-    loopCount = 0
-    while len(playlistSongs) < limit and loopCount < 10:
-        journeySongs = []
-        for song in playlistSongs:
-            journeySongs.append(song["Id"])
-        alchemyTracks = audiomuse.alchemy(addSongs=journeySongs, songLimit=limit)
-        for amSong in alchemyTracks:
-            jfItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=amSong["item_id"])
-            allowed = True
-            songIds = []
-            songIds.append(jfItem["Id"])
-            songIds.append(jfItem.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
-            for genre in jfItem.get("GenreItems", []):
-                songIds.append(genre["Id"])
-            for artist in jfItem["ArtistItems"]:
-                songIds.append(artist["Id"])
-            for albumArtist in jfItem["AlbumArtists"]:
-                songIds.append(albumArtist["Id"])
-            if any(item in songIds for item in userBans):
-                print("{} isn't allowed in lists for {}.".format(jfItem["Name"], user.name))
-                allowed = False
-            if albumsUsed.count(jfItem.get("AlbumId", "0")) >= userLimits["sameAlbumLimit"]:
-                allowed = False
-            for artist in jfItem["ArtistItems"]:
-                if artistsUsed.count(artist["Id"]) >= userLimits["sameArtistLimit"]:
+def alchemyListExension(user:common.UserInfo, albumsUsed:list, artistsUsed:list, playlistSongs:list[dict], userBans:list, limit:int):
+    if len(playlistSongs) < 2:
+        print("Alchemy list extension needs at least 2 songs to work, it cannot do anything with less than that.")
+        return playlistSongs
+    startTime = int(datetime.now().timestamp())
+    timeout = False
+    timeLimit = 3600
+    lastItem = playlistSongs[-1]
+    usedMiddles = []
+    while len(playlistSongs) < limit and timeout == False:
+        # Iterate through each pair of songs in the list and 
+        # get the song in the middle
+        new_songs = []
+        for a, b in zip(playlistSongs, playlistSongs[1:]):   # each adjacent pair
+            new_songs.append(a)
+            middleSongID = similarity.getMiddleSong(id1=a["Id"], id2=b["Id"], allowSameAlbum=False, allowSameArtist=False)
+            if middleSongID != None and middleSongID not in usedMiddles:
+                middleSong = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=middleSongID)
+                allowed = True
+                songIds = []
+                songIds.append(middleSong["Id"])
+                songIds.append(middleSong.get("AlbumId", "0")) #Album id is 0 for singles / songs without an album
+                for artist in middleSong["ArtistItems"]:
+                    songIds.append(artist["Id"])
+                    if artist["Id"] in artistsUsed:
+                        allowed = False
+                if any(item in songIds for item in userBans):
+                    print("{} isn't allowed in lists for {}.".format(middleSong["Name"], user.name))
                     allowed = False
-            if len(playlistSongs) > (limit - 1):
-                allowed = False
-            if jfItem["Id"] in journeySongs:
-                allowed = False
-            if allowed:
-                albumsUsed.append(jfItem.get("AlbumId", "0"))
-                for artist in jfItem["ArtistItems"]:
-                    artistsUsed.append(artist["Id"])
-                playlistSongs.append(jfItem)
-        loopCount = loopCount + 1
+                if allowed:
+                    new_songs.append(middleSong)
+                    usedMiddles.append(middleSongID)
+                    for artist in middleSong["ArtistItems"]:
+                        artistsUsed.append(artist["Id"])
+                    albumsUsed.append(middleSong.get("AlbumId", "0"))
+        new_songs.append(playlistSongs[-1])
+        playlistSongs = new_songs
+        # Check timeout
+        now = int(datetime.now().timestamp())
+        if (now - startTime) > timeLimit:
+            timeout = True
     return playlistSongs
 
 def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourceBands:list, userLimits:dict, limit:int) -> list:
@@ -100,9 +104,9 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
                 # same song. That makes this kind of 
                 # list impossible
                 return playlistSongs
-        songPath = audiomuse.songPath(startSongID=song1["Id"], endSongID=song2["Id"], limit=limit)
-        for amSong in songPath["path"]:
-            jfItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=amSong["item_id"])
+        songPath = similarity.songJourney(startItem=song1, endItem=song2, allowSameAlbum=False, allowSameArtist=False, limit=limit)
+        for song in songPath:
+            jfItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song)
             allowed = True
             songIds = []
             songIds.append(jfItem["Id"])
@@ -114,7 +118,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
             for albumArtist in jfItem["AlbumArtists"]:
                 songIds.append(albumArtist["Id"])
             if any(item in songIds for item in userBans):
-                print("{} isn't allowed in lists for {}.".format(song["Name"], user.name))
+                print("{} isn't allowed in lists for {}.".format(jfItem["Name"], user.name))
                 allowed = False
             if albumsUsed.count(jfItem.get("AlbumId", "none")) >= userLimits["sameAlbumLimit"]:
                 allowed = False
@@ -127,7 +131,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
                     artistsUsed.append(artist["Id"])
                 playlistSongs.append(jfItem)
     # I want to limit the number of repeated artists and albums, because I think that sounds
-    # better, but AudioMuse-AI has no such preference. So it might give back too many repeats
+    # better, but my similarity engine has no such per song preference. So it might give back too many repeats
     # In case that it does, we pad out the "journey" part of the playlist with some alchemy
     if len(playlistSongs) < int(0.75 * limit):
         if len(playlistSongs) < 3:
@@ -136,8 +140,9 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
             playlistSongs = []
         else:
             endSong = playlistSongs[-1]
-            playlistSongs.remove(endSong)    
-            playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
+            playlistSongs.remove(endSong)
+            if len(playlistSongs) > 2:
+                playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
             playlistSongs.append(endSong)
     return playlistSongs
 
@@ -158,18 +163,29 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
     artist = Counter(candidateArtists).most_common(1)[0][0]
     artistId = artistNameToID[artist]
     usedSourceBands.append(artistId)
-    searchTerm = "{} and similar sounding artists".format(artist)
     playlistName = "{} and Friends{}".format(artist, playlistSuffix)
-    try:
-        audiomuseSongs = audiomuse.instantPlaylist(query=searchTerm, limit=tapeSongLimit)
-    except Exception as e:
-        print("Error getting instantPlaylist\n{}".format(e))
-        audiomuseSongs = []
+    # Get as many similar artists as I'm allowed songs just in case
+    # the user limits are set to 1
+    similarArtists = similarity.items(itemID=artistId, sameAlbum=False, sameArtist=False, limit=tapeSongLimit)
+    # Respect bans
+    similarArtistsSongs = []
+    for similarArtistID in similarArtists:
+        if similarArtistID not in userBans:
+            extraParams = {
+                "artistIds": similarArtistID,
+                "sortBy": "PlayCount",
+                "sortOrder": "Descending",
+                "limit": 10,
+                "includeItemTypes": "Audio"
+            }
+            artistSongs = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams)
+            for artistSong in artistSongs["Items"]:
+                similarArtistsSongs.append(artistSong)
     tapeSongs = []
-    for song in audiomuseSongs:
+    random.shuffle(similarArtistsSongs)
+    for jellyfinItem in similarArtistsSongs:
         # Respect the user's bans
         allowed = True
-        jellyfinItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song["item_id"])
         songIds = []
         songIds.append(jellyfinItem["Id"])
         songIds.append(jellyfinItem.get("AlbumId", "none"))
@@ -187,6 +203,8 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
         for artist in jellyfinItem["ArtistItems"]:
             if artistsUsed.count(artist["Id"]) >= userLimits["sameArtistLimit"]:
                 allowed = False
+        if len(tapeSongs) > tapeSongLimit:
+            allowed = False
         if allowed:
             albumsUsed.append(jellyfinItem.get("AlbumId", "none"))
             for artist in jellyfinItem["ArtistItems"]:
@@ -210,7 +228,8 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                     tapeSongs = [allByArtist["Items"][0]]
                 else:
                     tapeSongs = random.sample(allByArtist["Items"], 2)
-        tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
+        if len(tapeSongs) > 2:
+            tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
     random.shuffle(tapeSongs)
     return {"playlistName": playlistName, "tapeSongs": tapeSongs}
 
@@ -229,14 +248,14 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
                 subtractSongs.append(song["Id"])
             usedSongs.append(song["Id"])
     try:
-        alchemySongs = audiomuse.alchemy(addSongs=addSongs, subtractSongs=subtractSongs, songLimit=limit)
+        alchemySongs = similarity.alchemy(positiveIDs=addSongs, negativeIDs=subtractSongs, limit=limit)
     except Exception as e:
         print("Error: couldn't get alchemy songs\n{}".format(e))
         alchemySongs = []
     playlistSongs = []
     for song in alchemySongs:
         allowed = True
-        jellyfinItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song["item_id"])
+        jellyfinItem = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=song)
         songIds = []
         songIds.append(jellyfinItem["Id"])
         songIds.append(jellyfinItem.get("AlbumId", "none"))
@@ -259,8 +278,8 @@ def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit
             for artist in jellyfinItem["ArtistItems"]:
                 artistsUsed.append(artist["Id"])
             playlistSongs.append(jellyfinItem)
-    if len(playlistSongs) < int(0.75 * limit):
-        playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, userLimits=userLimits, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
+    if len(playlistSongs) < int(0.75 * limit) and len(playlistSongs) > 2:
+        playlistSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, playlistSongs=playlistSongs, userBans=userBans, limit=limit)
     print("Turned {} recent tracks into {} songs for {}.".format(len(allRecents), len(playlistSongs), user.name))
     random.shuffle(playlistSongs)
     return playlistSongs
@@ -307,14 +326,6 @@ if os.environ["JELLY_JAMS_RADIO"] != "true":
     sys.exit(0)
 else:
     print("Building Jelly Jams Mixtapes for every user")
-
-amRadio = False
-amCron = audiomuse.cron()
-for job in amCron:
-    if job["name"] == "Radio Playlists":
-        amRadio = job["enabled"]
-if amRadio:
-    print("WARNING! - The AudoMuse-AI Radio Playlists job is active. This job can step on the results of this script for one or more users.")
 
 users = common.getUsers()
 tapeCount = 10
