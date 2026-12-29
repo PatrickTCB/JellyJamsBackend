@@ -102,6 +102,18 @@ def probeFormat(audioPath:str) -> str:
         return ""
     return result.stdout.decode().strip().strip('"')
 
+def probeDuration(audioPath:str) -> float:
+    # Real length of the bytes on disk. Jellyfin's RunTimeTicks can be stale
+    # or estimated, which misplaces chunks or seeks them past the end.
+    command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audioPath]
+    result = subprocess.run(command, capture_output=True, timeout=60)
+    if result.returncode != 0:
+        return 0.0
+    try:
+        return float(result.stdout.decode().strip())
+    except ValueError:
+        return 0.0
+
 def ensureOpenable(audioPath:str, itemID:str) -> bool:
     try:
         with soundfile.SoundFile(audioPath):
@@ -168,7 +180,7 @@ def planChunks(trackDuration:float) -> list:
         chunks = [(0.0, 120.0)]
     return chunks
 
-def extractFeatures(audioPath:str, dimensions:int, trackDuration:float) -> list:
+def extractFeatures(audioPath:str, dimensions:int, trackDuration:float, label:str) -> list:
     sampleRate = 22050
     fmin = 160.0
     maxFftBins = 1025
@@ -202,7 +214,7 @@ def extractFeatures(audioPath:str, dimensions:int, trackDuration:float) -> list:
             contrast = librosa.feature.spectral_contrast(y=y, sr=sr, fmin=fmin, n_bands=contrastCount - 1)
             contrastMean = numpy.mean(contrast, axis=1)
             if numpy.isnan(contrastMean).any():
-                print("WARNING: NaN in contrast bands for {} - fmin/n_bands exceed Nyquist".format(audioPath))
+                print("WARNING: NaN in contrast bands for {} - fmin/n_bands exceed Nyquist".format(label))
             tonnetz = librosa.feature.tonnetz(y=y, sr=sr)
             tonnetzMean = numpy.mean(tonnetz, axis=1)[:tonnetzCount]
             tempo = librosa.feature.tempo(y=y, sr=sr)[0]
@@ -222,14 +234,14 @@ def extractFeatures(audioPath:str, dimensions:int, trackDuration:float) -> list:
             vector.append(float(centroidMean))
             vector.append(float(bandwidthMean))
             if len(vector) != dimensions:
-                print("Requested {} dimensions but built {} (FFT-bin cap), skipping chunk".format(dimensions, len(vector)))
+                print("Requested {} dimensions but built {} (FFT-bin cap) for {}, skipping chunk".format(dimensions, len(vector), label))
                 continue
             if totals is None:
                 totals = numpy.zeros(dimensions)
             totals += numpy.array(vector)
             usedChunks = usedChunks + 1
         except Exception as e:
-            print("Error extracting features from {}: {}".format(audioPath, e))
+            print("Error extracting features from {}: {}".format(label, e))
             traceback.print_exc()
     if usedChunks == 0:
         return []
@@ -345,8 +357,10 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
                 print("Download failed for {} ({})".format(songName, itemID))
                 failed = failed + 1
                 continue
-            trackDuration = (song.get("RunTimeTicks") or 0) / 10000000.0
-            vector = extractFeatures(audioPath=tmpPath, dimensions=similarityDimensions, trackDuration=trackDuration)
+            trackDuration = probeDuration(audioPath=tmpPath)
+            if trackDuration <= 0:
+                trackDuration = (song.get("RunTimeTicks") or 0) / 10000000.0
+            vector = extractFeatures(audioPath=tmpPath, dimensions=similarityDimensions, trackDuration=trackDuration, label=songName)
             if len(vector) == 0:
                 print("Feature extraction failed for {} ({})".format(songName, itemID))
                 failed = failed + 1
