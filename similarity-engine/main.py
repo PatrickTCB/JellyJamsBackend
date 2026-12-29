@@ -107,9 +107,7 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
     }
     params = {
         "userId": userID,
-        "container": "mp3",
-        "audioCodec": "mp3",
-        "maxStreamingBitrate": 320000
+        "static": "true"
     }
     url = "{}{}".format(host, jPath)
     remuxPath = outputPath + ".remux.mp3"
@@ -312,7 +310,8 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
             print("Analyzing: {}".format(songName))
         tmpPath = ""
         try:
-            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp:
+            extension = os.path.splitext(song.get("Path", ""))[1]
+            with tempfile.NamedTemporaryFile(suffix=extension, delete=False) as tmp:
                 tmpPath = tmp.name
             downloaded = downloadAudio(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID, outputPath=tmpPath)
             if not downloaded:
