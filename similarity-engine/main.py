@@ -4,6 +4,7 @@ import math
 import numpy
 import os
 import requests
+import soundfile
 import subprocess
 import sys
 import tempfile
@@ -93,7 +94,36 @@ def averageVectors(vectors:list) -> list:
     totals = [sum(column) for column in zip(*usable)]
     return [x / len(usable) for x in totals]
 
-def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str, extension:str) -> bool:
+def probeFormat(audioPath:str) -> str:
+    # What the bytes on disk actually are, for error messages.
+    command = ["ffprobe", "-v", "error", "-show_entries", "format=format_name", "-of", "csv=p=0", audioPath]
+    result = subprocess.run(command, capture_output=True, timeout=60)
+    if result.returncode != 0:
+        return ""
+    return result.stdout.decode().strip().strip('"')
+
+def ensureOpenable(audioPath:str, itemID:str) -> bool:
+    try:
+        with soundfile.SoundFile(audioPath):
+            pass
+        return True
+    except Exception:
+        pass
+    transcodePath = audioPath + ".transcode.flac"
+    try:
+        formatName = probeFormat(audioPath=audioPath)
+        command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", audioPath, "-c:a", "flac", "-f", "flac", transcodePath]
+        result = subprocess.run(command, capture_output=True, timeout=300)
+        if result.returncode != 0:
+            print("Error transcoding {} (detected format: {}): {}".format(itemID, formatName or "unreadable", result.stderr.decode().strip()))
+            return False
+        os.replace(transcodePath, audioPath)
+        return True
+    finally:
+        if os.path.exists(transcodePath):
+            os.unlink(transcodePath)
+
+def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -> bool:
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
     jPath = "/Audio/{}/stream".format(itemID)
     headers = {
@@ -104,7 +134,6 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str, e
         "static": "true"
     }
     url = "{}{}".format(host, jPath)
-    transcodePath = outputPath + ".transcode.flac"
     try:
         r = requests.get(url=url, headers=headers, params=params, stream=True, timeout=60)
         if r.status_code != 200:
@@ -113,20 +142,10 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str, e
         with open(outputPath, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
-        if extension not in (".flac", ".mp3", ".ogg", ".opus", ".wav"):
-            command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", outputPath, "-c:a", "flac", "-f", "flac", transcodePath]
-            result = subprocess.run(command, capture_output=True, timeout=60)
-            if result.returncode != 0:
-                print("Error transcoding {}: {}".format(itemID, result.stderr.decode().strip()))
-                return False
-            os.replace(transcodePath, outputPath)
-        return True
+        return ensureOpenable(audioPath=outputPath, itemID=itemID)
     except Exception as e:
         print("Error downloading {}: {}".format(itemID, e))
         return False
-    finally:
-        if os.path.exists(transcodePath):
-            os.unlink(transcodePath)
 
 
 def planChunks(trackDuration:float) -> list:
@@ -319,16 +338,17 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
             print("Analyzing: {}".format(songName))
         tmpPath = ""
         try:
-            extension = os.path.splitext(song.get("Path", ""))[1].lower()
             with tempfile.NamedTemporaryFile(delete=False) as tmp:
                 tmpPath = tmp.name
-            downloaded = downloadAudio(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID, outputPath=tmpPath, extension=extension)
+            downloaded = downloadAudio(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID, outputPath=tmpPath)
             if not downloaded:
+                print("Download failed for {} ({})".format(songName, itemID))
                 failed = failed + 1
                 continue
             trackDuration = (song.get("RunTimeTicks") or 0) / 10000000.0
             vector = extractFeatures(audioPath=tmpPath, dimensions=similarityDimensions, trackDuration=trackDuration)
             if len(vector) == 0:
+                print("Feature extraction failed for {} ({})".format(songName, itemID))
                 failed = failed + 1
                 continue
             storeSongVector(item=song, vector=vector)
