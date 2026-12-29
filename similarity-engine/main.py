@@ -99,7 +99,7 @@ def averageVectors(vectors:list) -> list:
     totals = [sum(column) for column in zip(*usable)]
     return [x / len(usable) for x in totals]
 
-def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -> bool:
+def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str, extension:str) -> bool:
     authorization = "MediaBrowser Client=\"Jelly Jams Backend\", Device=\"Jelly Jams Backend\", DeviceId=\"JJB-{}\", Token=\"{}\", Version=\"1.x\"".format(userID, token)
     jPath = "/Audio/{}/stream".format(itemID)
     headers = {
@@ -110,7 +110,7 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
         "static": "true"
     }
     url = "{}{}".format(host, jPath)
-    remuxPath = outputPath + ".remux.mp3"
+    transcodePath = outputPath + ".transcode.flac"
     try:
         r = requests.get(url=url, headers=headers, params=params, stream=True, timeout=60)
         if r.status_code != 200:
@@ -119,23 +119,20 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str) -
         with open(outputPath, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
                 f.write(chunk)
-        # Jellyfin streams transcoded MP3s while ffmpeg is still writing them,
-        # so the download arrives with a placeholder Xing header (frames=0,
-        # bytes=0) that mpg123 warns about on every decode. Remuxing rewrites
-        # the header from the actual audio and fails on undecodable data.
-        command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", outputPath, "-c", "copy", "-f", "mp3", remuxPath]
-        result = subprocess.run(command, capture_output=True, timeout=60)
-        if result.returncode != 0:
-            print("Error remuxing {}: {}".format(itemID, result.stderr.decode().strip()))
-            return False
-        os.replace(remuxPath, outputPath)
+        if extension not in (".flac", ".mp3", ".ogg", ".opus", ".wav"):
+            command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", outputPath, "-c:a", "flac", "-f", "flac", transcodePath]
+            result = subprocess.run(command, capture_output=True, timeout=60)
+            if result.returncode != 0:
+                print("Error transcoding {}: {}".format(itemID, result.stderr.decode().strip()))
+                return False
+            os.replace(transcodePath, outputPath)
         return True
     except Exception as e:
         print("Error downloading {}: {}".format(itemID, e))
         return False
     finally:
-        if os.path.exists(remuxPath):
-            os.unlink(remuxPath)
+        if os.path.exists(transcodePath):
+            os.unlink(transcodePath)
 
 
 def extractFeatures(audioPath:str, dimensions:int) -> list:
@@ -310,10 +307,10 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
             print("Analyzing: {}".format(songName))
         tmpPath = ""
         try:
-            extension = os.path.splitext(song.get("Path", ""))[1]
-            with tempfile.NamedTemporaryFile(suffix=extension, delete=False) as tmp:
+            extension = os.path.splitext(song.get("Path", ""))[1].lower()
+            with tempfile.NamedTemporaryFile(delete=False) as tmp:
                 tmpPath = tmp.name
-            downloaded = downloadAudio(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID, outputPath=tmpPath)
+            downloaded = downloadAudio(host=userInfo.host, token=userInfo.token, userID=userInfo.id, itemID=itemID, outputPath=tmpPath, extension=extension)
             if not downloaded:
                 failed = failed + 1
                 continue
