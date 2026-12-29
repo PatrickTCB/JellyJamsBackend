@@ -39,7 +39,7 @@ def alchemy(positiveIDs:list, negativeIDs:list, limit:int=10) -> list:
         songIds.append(s["itemID"])
     return songIds
 
-def getNeighbours(itemID:str, allowSameArtist:bool, allowSameAlbum:bool, limit:int=100) -> dict:
+def getNeighbours(itemID:str, allowSameArtist:bool, allowSameAlbum:bool, limit:int=100) -> dict[str, float]:
     q = "SELECT neighbourID, score FROM Similarity WHERE itemID = ? AND (sameArtist = 0 OR ? = 1) AND (sameAlbum = 0 OR ? = 1) ORDER BY score DESC LIMIT ?"
     d = (itemID, allowSameArtist, allowSameAlbum, limit)
     r = db.select(query=q, datatuple=d, tableName="Similarity")

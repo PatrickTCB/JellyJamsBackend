@@ -48,6 +48,8 @@ class ExtendedQueue(BaseModel):
     Count:int = 0
 class SearchResults(BaseModel):
     MatchingTrackIDs:List[str] = []
+    MatchingAlbumIDs:List[str] = []
+    MatchingArtistIDs:List[str] = []
     Count:int = 0
 class ItemsBanned(BaseModel):
     Items:dict = {}
@@ -882,4 +884,44 @@ async def lyric_search(request:Request, userID:str, query:str, limit:int=20) -> 
     r.MatchingTrackIDs = songs
     r.Count = len(songs)
     print("Got {} songs for the query '{}'.".format(len(songs), query))
+    return r
+
+@app.get("/similar", response_model=SearchResults, responses={401: {"description": "User not found", "model": ErrorResponse}})
+async def similar_search(request:Request, userID:str, itemID:str, type:str, limit:int=20) -> SearchResults:
+    # Check to see if the user exists
+    userInfo = common.getUserInfo(userID)
+    r = SearchResults()
+    if userInfo is None:
+        print("User {} could not be found".format(userID))
+        raise HTTPException(status_code=404, detail="User {} not found".format(userID))
+    # User does exist
+    bans = common.getUserBans(userID=userID)
+    try:
+        if type == "album":
+            albums = similarity.getNeighbours(itemID=itemID, allowSameAlbum=False, allowSameArtist=True, limit=limit)
+            if len(albums.keys()) > 0:
+                for album in albums.keys():
+                    if album != "unknown":
+                        if album not in bans:
+                            r.MatchingAlbumIDs.append(album)
+                r.Count = len(r.MatchingAlbumIDs)
+        elif type == "artist":
+            artists = similarity.getNeighbours(itemID=itemID, allowSameAlbum=False, allowSameArtist=False, limit=limit)
+            if len(artists.keys()) > 0:
+                for artist in artists.keys():
+                    if artist != "unknown":
+                        if artist not in bans:
+                            r.MatchingArtistIDs.append(artist)
+                r.Count = len(r.MatchingArtistIDs)
+        elif type == "song":
+            songs = similarity.getNeighbours(itemID=itemID, allowSameAlbum=True, allowSameArtist=True, limit=limit)
+            if len(songs.keys()) > 0:
+                for song in songs.keys():
+                    if song != "unknown":
+                        if song not in bans:
+                            r.MatchingTrackIDs.append(song)
+                r.Count = len(r.MatchingTrackIDs)
+    except Exception as e:
+        print("Couldn't get anything from the similarity search. This could be due to the similarity engine not being done it's initial scan, or it could be that there truly are no matches. Check the logs for more info.{}\n".format(e))
+    print("Got {} similar items for the item {}.".format(r.Count, itemID))
     return r
