@@ -4,12 +4,12 @@
 # closest friends are stored in the db to power smart
 # playlist stuff
 echo "Container started `date`"
-echo "Will sleep for 5 minutes. Giving the db setup a chance to run"
-sleep 300
+echo "Will sleep for 2 minutes. Giving the db setup a chance to run"
+sleep 120
 while true; do
     echo "====="
     echo `date`
     python3 -u main.py
-    echo "Sleeping for 2m"
-    sleep 120
+    echo "Sleeping for 10h"
+    sleep 36000
 done
