@@ -127,7 +127,7 @@ def recentPlays(host:str, token:str, userID:str, limit:int=100, includePartial:b
         i = 0
         e = {}
         for line in result:
-            e[j["columns"][i]] = line
+            e[j["colums"][i]] = line
             i = i + 1
         playList.append(e)
     if verbose:
@@ -178,7 +178,7 @@ def songLastPlay(host:str, token:str, userID:str, itemId:str, verbose:bool=False
         i = 0
         e = {}
         for line in result:
-            e[j["columns"][i]] = line
+            e[j["colums"][i]] = line
             i = i + 1
         playList.append(e)
     if verbose:
@@ -225,7 +225,7 @@ def songPlayCount(host:str, token:str, userID:str, itemId:str, includePartial:bo
         i = 0
         e = {}
         for line in result:
-            e[j["columns"][i]] = line
+            e[j["colums"][i]] = line
             i = i + 1
         playList.append(e)
     if verbose:
