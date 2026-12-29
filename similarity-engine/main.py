@@ -17,14 +17,8 @@ from lib import db, jellyfin, common
 batchQueries = []
 
 def rebuildNeighbours(vType: Literal["Song", "Album", "Artist"], k:int=100) -> None:
-    # Store only each item's k closest neighbours instead of every pair.
-    # Scores come from one blocked matrix multiply (numpy/BLAS); only the
-    # top-k rows per item are written, so the table stays N*k rows instead
-    # of N^2 and queries are one indexed lookup.
     vectors = common.getExistingVectors(vType=vType)
     itemIDs = list(vectors.keys())
-    # Skip vectors whose length differs from the majority (happens if
-    # SIMILARITY_DIMENSIONS changed without wiping the table)
     lengths = {}
     for itemID in itemIDs:
         length = len(vectors[itemID]["vector"])
@@ -135,18 +129,27 @@ def downloadAudio(host:str, token:str, userID:str, itemID:str, outputPath:str, e
             os.unlink(transcodePath)
 
 
-def extractFeatures(audioPath:str, dimensions:int) -> list:
-    # Vector length scales with `dimensions` and comes out exactly
-    # `dimensions` long for sane values (16..3072 at n_fft=2048).
-    # Some families are physically capped at a fixed sample rate:
-    # - tonnetz always returns 6 rows.
-    # - spectral_contrast spaces bands as octaves from fmin, so the
-    #   top edge (fmin * 2^n_bands) must stay under Nyquist or
-    #   librosa warns and empty bands come back as NaN. fmin=160
-    #   keeps the classic 56D layout (7 contrast rows, top edge
-    #   10240Hz) and caps contrast there; leftover dimensions go
-    #   to MFCC and chroma, which scale to the FFT bin count.
-    # - chroma absorbs the remainder so the total is exact.
+def planChunks(trackDuration:float) -> list:
+    chunkLength = 40.0
+    chunks = []
+    if trackDuration > 0:
+        candidateOffsets = [
+            0.05 * trackDuration,
+            0.5 * trackDuration - chunkLength / 2,
+            0.95 * trackDuration - chunkLength
+        ]
+        previousEnd = 0.0
+        for offset in candidateOffsets:
+            if offset < previousEnd or offset + chunkLength > trackDuration:
+                chunks = []
+                break
+            chunks.append((offset, chunkLength))
+            previousEnd = offset + chunkLength
+    if len(chunks) == 0:
+        chunks = [(0.0, 120.0)]
+    return chunks
+
+def extractFeatures(audioPath:str, dimensions:int, trackDuration:float) -> list:
     sampleRate = 22050
     fmin = 160.0
     maxFftBins = 1025
@@ -165,44 +168,53 @@ def extractFeatures(audioPath:str, dimensions:int) -> list:
         mfccCount = min(maxFftBins, mfccCount + (overflow + 1) // 2)
         chromaCount = dimensions - (2 * mfccCount) - contrastCount - tonnetzCount - scalarCount
     chromaCount = max(1, min(maxFftBins, chromaCount))
-    try:
-        y, sr = librosa.load(audioPath, sr=sampleRate, mono=True, duration=120)
-        if len(y) == 0:
-            return []
-        mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=mfccCount, n_mels=max(128, mfccCount))
-        mfccMean = numpy.mean(mfcc, axis=1)
-        mfccStd = numpy.std(mfcc, axis=1)
-        chroma = librosa.feature.chroma_stft(y=y, sr=sr, n_chroma=chromaCount)
-        chromaMean = numpy.mean(chroma, axis=1)
-        contrast = librosa.feature.spectral_contrast(y=y, sr=sr, fmin=fmin, n_bands=contrastCount - 1)
-        contrastMean = numpy.mean(contrast, axis=1)
-        if numpy.isnan(contrastMean).any():
-            print("WARNING: NaN in contrast bands for {} - fmin/n_bands exceed Nyquist".format(audioPath))
-        tonnetz = librosa.feature.tonnetz(y=y, sr=sr)
-        tonnetzMean = numpy.mean(tonnetz, axis=1)[:tonnetzCount]
-        tempo = librosa.feature.tempo(y=y, sr=sr)[0]
-        zcrMean = numpy.mean(librosa.feature.zero_crossing_rate(y))
-        rolloffMean = numpy.mean(librosa.feature.spectral_rolloff(y=y, sr=sr))
-        centroidMean = numpy.mean(librosa.feature.spectral_centroid(y=y, sr=sr))
-        bandwidthMean = numpy.mean(librosa.feature.spectral_bandwidth(y=y, sr=sr))
-        vector = []
-        vector.extend(mfccMean.tolist())
-        vector.extend(mfccStd.tolist())
-        vector.extend(chromaMean.tolist())
-        vector.extend(contrastMean.tolist())
-        vector.extend(tonnetzMean.tolist())
-        vector.append(float(tempo))
-        vector.append(float(zcrMean))
-        vector.append(float(rolloffMean))
-        vector.append(float(centroidMean))
-        vector.append(float(bandwidthMean))
-        if len(vector) != dimensions:
-            print("Requested {} dimensions but built {} (FFT-bin cap)".format(dimensions, len(vector)))
-        return [float(x) for x in vector]
-    except Exception as e:
-        print("Error extracting features from {}: {}".format(audioPath, e))
-        traceback.print_exc()
+    totals = None
+    usedChunks = 0
+    for offset, length in planChunks(trackDuration=trackDuration):
+        try:
+            y, sr = librosa.load(audioPath, sr=sampleRate, mono=True, offset=offset, duration=length)
+            if len(y) == 0:
+                continue
+            mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=mfccCount, n_mels=max(128, mfccCount))
+            mfccMean = numpy.mean(mfcc, axis=1)
+            mfccStd = numpy.std(mfcc, axis=1)
+            chroma = librosa.feature.chroma_stft(y=y, sr=sr, n_chroma=chromaCount)
+            chromaMean = numpy.mean(chroma, axis=1)
+            contrast = librosa.feature.spectral_contrast(y=y, sr=sr, fmin=fmin, n_bands=contrastCount - 1)
+            contrastMean = numpy.mean(contrast, axis=1)
+            if numpy.isnan(contrastMean).any():
+                print("WARNING: NaN in contrast bands for {} - fmin/n_bands exceed Nyquist".format(audioPath))
+            tonnetz = librosa.feature.tonnetz(y=y, sr=sr)
+            tonnetzMean = numpy.mean(tonnetz, axis=1)[:tonnetzCount]
+            tempo = librosa.feature.tempo(y=y, sr=sr)[0]
+            zcrMean = numpy.mean(librosa.feature.zero_crossing_rate(y))
+            rolloffMean = numpy.mean(librosa.feature.spectral_rolloff(y=y, sr=sr))
+            centroidMean = numpy.mean(librosa.feature.spectral_centroid(y=y, sr=sr))
+            bandwidthMean = numpy.mean(librosa.feature.spectral_bandwidth(y=y, sr=sr))
+            vector = []
+            vector.extend(mfccMean.tolist())
+            vector.extend(mfccStd.tolist())
+            vector.extend(chromaMean.tolist())
+            vector.extend(contrastMean.tolist())
+            vector.extend(tonnetzMean.tolist())
+            vector.append(float(tempo))
+            vector.append(float(zcrMean))
+            vector.append(float(rolloffMean))
+            vector.append(float(centroidMean))
+            vector.append(float(bandwidthMean))
+            if len(vector) != dimensions:
+                print("Requested {} dimensions but built {} (FFT-bin cap), skipping chunk".format(dimensions, len(vector)))
+                continue
+            if totals is None:
+                totals = numpy.zeros(dimensions)
+            totals += numpy.array(vector)
+            usedChunks = usedChunks + 1
+        except Exception as e:
+            print("Error extracting features from {}: {}".format(audioPath, e))
+            traceback.print_exc()
+    if usedChunks == 0:
         return []
+    return [float(x) for x in totals / usedChunks]
 
 def getSongVectorsByAlbum(albumID:str) -> dict:
     tableName = "{}Vectors".format("Song")
@@ -314,7 +326,8 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
             if not downloaded:
                 failed = failed + 1
                 continue
-            vector = extractFeatures(audioPath=tmpPath, dimensions=similarityDimensions)
+            trackDuration = (song.get("RunTimeTicks") or 0) / 10000000.0
+            vector = extractFeatures(audioPath=tmpPath, dimensions=similarityDimensions, trackDuration=trackDuration)
             if len(vector) == 0:
                 failed = failed + 1
                 continue
