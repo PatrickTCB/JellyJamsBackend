@@ -154,7 +154,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
     tapeSongs = []
     for song in recents:
         for artist in song["ArtistItems"]:
-            if artist["Id"] not in usedSourceBands:
+            if artist["Id"] not in usedSourceBands and artist["Id"] not in userBans:
                 candidateArtists.append(artist["Name"])
                 if artist["Name"] not in artistNameToID.keys():
                     artistNameToID[artist["Name"]] = artist["Id"]
