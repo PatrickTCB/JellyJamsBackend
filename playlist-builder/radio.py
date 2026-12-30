@@ -220,6 +220,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
     }
     originalArtistSongs = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams)
     firstLap = True
+    random.shuffle(tapeSongs)
     for artistSong in originalArtistSongs["Items"]:
         # Respect the user's bans
         allowed = True
@@ -267,7 +268,6 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
                     tapeSongs = random.sample(allByArtist["Items"], 2)
         if len(tapeSongs) > 2:
             tapeSongs = alchemyListExension(user=user, albumsUsed=albumsUsed, artistsUsed=artistsUsed, playlistSongs=tapeSongs, userBans=userBans,limit=limit)
-    random.shuffle(tapeSongs)
     return {"playlistName": playlistName, "tapeSongs": tapeSongs}
 
 def recentsToAlchemy(user:common.UserInfo, userBans:list, userLimits:dict, limit:int):
