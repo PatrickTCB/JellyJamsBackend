@@ -40,7 +40,6 @@ services:
       - JELLY_JAMS_RADIO=${JELLY_JAMS_RADIO}
     volumes:
       - ${SHARED_DATA}:/data
-  
   similarity-engine:
     build: 
       context: .
