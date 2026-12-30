@@ -393,8 +393,12 @@ for user in users:
         # ones were used, and don't use them more than once.
         usedSourceBands = []
         tapesMade = 0
+        tapeMethod = 3
         while tapesMade < tapeCount:
-            tapeMethod = random.randint(1, 3)
+            if tapeMethod == 3:
+                tapeMethod = 1
+            else:
+                tapeMethod = tapeMethod + 1
             print("Starting tape {} for {} using method {}.".format(tapesMade, user.name, tapeMethod))
             tapeSongs = []
             playlistName = "Mixtape {}{}".format(tapesMade, playlistSuffix)
