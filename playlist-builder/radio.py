@@ -167,7 +167,7 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
     # Get as many similar artists as I'm allowed songs just in case
     # the user limits are set to 1
     similarArtists = similarity.items(itemID=artistId, sameAlbum=False, sameArtist=False, limit=tapeSongLimit)
-    # Respect bans
+    # Get some songs to work through
     similarArtistsSongs = []
     for similarArtistID in similarArtists:
         if similarArtistID not in userBans:
@@ -203,13 +203,50 @@ def artistAndFriendsPlaylist(user:common.UserInfo, userBans:list, recents:list, 
         for artist in jellyfinItem["ArtistItems"]:
             if artistsUsed.count(artist["Id"]) >= userLimits["sameArtistLimit"]:
                 allowed = False
-        if len(tapeSongs) > tapeSongLimit:
+        if len(tapeSongs) > (tapeSongLimit - userLimits["sameArtistLimit"]):
             allowed = False
         if allowed:
             albumsUsed.append(jellyfinItem.get("AlbumId", "none"))
             for artist in jellyfinItem["ArtistItems"]:
                 artistsUsed.append(artist["Id"])
             tapeSongs.append(jellyfinItem)
+    # Now we add the artist songs
+    extraParams = {
+        "artistIds": artistId,
+        "sortBy": "PlayCount",
+        "sortOrder": "Descending",
+        "limit": 10,
+        "includeItemTypes": "Audio"
+    }
+    originalArtistSongs = jellyfin.getItemBySearch(host=user.host, token=user.token, userID=user.id, extraParams=extraParams)
+    firstLap = True
+    for artistSong in originalArtistSongs["Items"]:
+        # Respect the user's bans
+        allowed = True
+        songIds = []
+        songIds.append(artistSong["Id"])
+        songIds.append(artistSong.get("AlbumId", "none"))
+        for genre in artistSong.get("GenreItems", []):
+            songIds.append(genre["Id"])
+        for artist in artistSong["ArtistItems"]:
+            songIds.append(artist["Id"])
+        for albumArtist in artistSong["AlbumArtists"]:
+            songIds.append(albumArtist["Id"])
+        if any(item in songIds for item in userBans):
+            print("{} isn't allowed in lists for {}.".format(artistSong["Name"], user.name))
+            allowed = False
+        if albumsUsed.count(artistSong.get("AlbumId", "none")) >= userLimits["sameAlbumLimit"]:
+            allowed = False
+        if len(tapeSongs) > tapeSongLimit:
+            allowed = False
+        if allowed:
+            albumsUsed.append(artistSong.get("AlbumId", "none"))
+            if firstLap:
+                tapeSongs.insert(0, artistSong)
+                firstLap = False
+            else:
+                pos = random.randint(1, len(tapeSongs))
+                tapeSongs.insert(pos, artistSong)
     if len(tapeSongs) < int(0.75 * limit):
         if len(tapeSongs) == 0:
             # I can't extend an empty list, so if instantPlaylist didn't work or only returned banned songs then I'll just grab two random songs from the selected artist.
