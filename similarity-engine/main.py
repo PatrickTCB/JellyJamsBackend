@@ -42,8 +42,8 @@ def rebuildNeighbours(vType: Literal["Song", "Album", "Artist"], k:int=100) -> N
     artistSets = []
     for itemID in itemIDs:
         row = vectors[itemID]
-        albumIDs.append(row.get("albumID", "unknown"))
-        artistSets.append(set(row.get("artistID", "unknown").split("-")))
+        albumIDs.append(row.get("albumID") or "unknown")
+        artistSets.append(set((row.get("artistID") or "unknown").split("-")))
     now = int(datetime.now().timestamp())
     # Clear this type's old rows (itemIDs never collide across types)
     db.delete(query="DELETE FROM Similarity WHERE itemID IN (SELECT itemID FROM {}Vectors)".format(vType), datatuple=(), tableName="Similarity")
@@ -272,16 +272,20 @@ def getSongVectorsByArtist(artistID:str) -> dict:
 def storeSongVector(item:dict, vector:list) -> None:
     global batchQueries
     tableName = "SongVectors"
-    albumID = item.get("AlbumId", "unknown")
+    # AlbumId/ArtistItems/AlbumArtists are optional in Jellyfin: treat
+    # missing, null and empty values all as "unknown"
+    albumID = item.get("AlbumId") or "unknown"
     artistID = "unknown"
     artistIDList = []
-    allArtists = item.get("ArtistItems", []) + item.get("AlbumArtists", [])
+    allArtists = (item.get("ArtistItems") or []) + (item.get("AlbumArtists") or [])
     for artist in allArtists:
-        artistIDList.append(artist["Id"])
+        artistItemID = artist.get("Id")
+        if artistItemID:
+            artistIDList.append(artistItemID)
     if len(artistIDList) > 0:
         artistID = "-".join(artistIDList)
     else:
-        print("Couldn't find any artists for {} on {} by {}".format(item["Name"], item.get("Album", ""), item.get("AlbumArtist")))
+        print("Couldn't find any artists for {} on {} by {}".format(item["Name"], item.get("Album") or "", item.get("AlbumArtist") or ""))
     q = "DELETE FROM {} WHERE itemID = ?".format(tableName)
     d = (item["Id"],)
     deleteBatchQuery = db.BatchQuery()
@@ -334,8 +338,7 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
     print("Found {} existing song vectors".format(len(existingVectors)))
     extraParams = {
         "includeItemTypes": "Audio",
-        "recursive": "true",
-        "fields": "Path,MediaSources"
+        "recursive": "true"
     }
     allSongs = jellyfin.getItemBySearch(host=userInfo.host, token=userInfo.token, userID=userInfo.id, extraParams=extraParams, limit=100000)
     songs = allSongs.get("Items", [])
