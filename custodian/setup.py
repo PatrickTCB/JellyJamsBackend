@@ -53,10 +53,12 @@ if Path(triggerFile).is_file():
     print("Deleting all similarity info as requested")
     try:
         clearSimilarityInfo()
+        print("Similarity info deleted.")
     except Exception as e:
         print("Error attempting to delete all similarity info\n{}".format(e))
     finally:
         Path(triggerFile).unlink()
+        print("Trigger file deleted")
 # Create 'SongVectors' table for the similarity engine
 songVectorsColumns = ["itemID", "artistID", "albumID", "vector", "timestamp"]
 db.table(tableName="SongVectors", tableColumns=songVectorsColumns)
