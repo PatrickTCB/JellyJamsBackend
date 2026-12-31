@@ -247,6 +247,20 @@ def addListenSessionAlbum(user: UserInfo, sessionId:str, albumId:str):
     d = (user.id,sessionId,albumId,now)
     db.insert(query=q, datatuple=d, tableName=tableName)
 
+def getArtistsFromSession(user: UserInfo, sessionId:str) -> list:
+    artists = []
+    tableName = "ListeningSessions"
+    q = "SELECT * FROM {} WHERE listeningSession = ? ORDER BY timestamp DESC".format(tableName)
+    d = (sessionId,)
+    r = db.select(query=q, datatuple=d, tableName=tableName)
+    for row in r:
+        albumDetails = jellyfin.item(host=user.host, token=user.token, userID=user.id, itemID=row["albumID"])
+        if "ParentId" in albumDetails.keys():
+            artists.append(albumDetails["ParentId"])
+        # If that's not present, not sure what to do
+    return artists
+            
+
 def getListenSessionAlbums(sessionId:str) -> list:
     sessionAlbums = []
     tableName = "ListeningSessions"
@@ -271,6 +285,10 @@ def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
         # Save this album into the sessions listened to albums
         if listeningSession != "":
             addListenSessionAlbum(user=userInfo, sessionId=listeningSession, albumId=albumID)
+        artistsSoFar = getArtistsFromSession(user=userInfo, sessionId=listeningSession)
+        multiArtist = False
+        if len(set(artistsSoFar)) > 1:
+            multiArtist = True
         # Got the album, and have confirmed it's an album
         # Option 1 for the next album is just the next album
         # that artist released
@@ -285,7 +303,9 @@ def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
         print("Found {} total albums by {}".format(len(otherAlbums["Items"]), albumInfo.get("AlbumArtist", "unknown artist")))
         for album in otherAlbums["Items"]:
             # Check to see if I found the current one yet
-            if foundCurrent:
+            # And if this is a multi artist session. If it is
+            # we don't do next album by the artist.
+            if foundCurrent and multiArtist == False:
                 # Respect the user's bans
                 if album["Id"] not in userBans:
                     print("Next album by {} after {} is {}. Returning that now.".format(albumInfo.get("AlbumArtist", "unknown"), albumID, album["Id"]))
@@ -310,7 +330,6 @@ def getNextAlbum(userInfo:UserInfo, albumID:str, listeningSession:str) -> str:
                 similarAlbumsMetaList = []
                 for album in previousAlbums:
                     neighbours = similarity.getNeighbours(itemID=album, allowSameAlbum=False, allowSameArtist=False, limit=10)
-                    
                     similarAlbumsMetaList.append(list(neighbours.keys()))
                 sets = [set(s) for s in similarAlbumsMetaList[1:]]
                 totalAlbumsChecked = sum(len(s) for s in similarAlbumsMetaList)
