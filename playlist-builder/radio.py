@@ -428,7 +428,7 @@ for user in users:
                 playlistName = i["playlistName"]
                 tapeSongs = i["tapeSongs"]
             # This is a fallback option. But it's also deliberately called with tapeMethod 3
-           if len(tapeSongs) == 0:
+            if len(tapeSongs) == 0:
                 if tapeMethod != 3:
                     print("Method {} failed. Falling back to alchemy".format(tapeMethod))
                 tapeSongs = recentsToAlchemy(user=user, userBans=userBans, userLimits=userLimits, limit=tapeSongLimit)
