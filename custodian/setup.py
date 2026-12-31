@@ -31,7 +31,6 @@ db.table(tableName="Playlists", tableColumns=playlistsColumns)
 # Create 'Family Blend' table.
 serverPlaylistColumns = ["userID"]
 db.table(tableName="ServerPlaylist", tableColumns=serverPlaylistColumns)
-print("DB Setup is done.")
 # Create 'PlaylistBuilds' table
 playlistBuildsColumns = ["timestamp", "name", "userID", "built", "reason"]
 db.table(tableName="PlaylistBuilds", tableColumns=playlistBuildsColumns)
@@ -79,3 +78,4 @@ db.delete(query="CREATE INDEX IF NOT EXISTS idxSimilarityItem ON Similarity(item
 songVectorsColumns = ["running", "job", "timestamp"]
 db.table(tableName="AnalyzerStatus", tableColumns=songVectorsColumns)
 # Setup is done, now for the task loop.
+print("DB Setup is done.")
