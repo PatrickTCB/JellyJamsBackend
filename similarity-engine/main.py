@@ -8,10 +8,12 @@ import soundfile
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 
 from datetime import datetime
 from typing import Literal
+from pathlib import Path
 
 from lib import db, jellyfin, common
 
@@ -407,6 +409,18 @@ def analyzeUser(userInfo:common.UserInfo, similarityDimensions:int, verbose:bool
     print("Done with {}: {} analyzed, {} skipped, {} failed out of {}".format(userInfo.name, analyzed, skipped, failed, len(songs)))
     return result
 
+
+triggerFile = "/data/wipe-similarity"
+waitForDelete = Path(triggerFile).is_file()
+didDelete = False
+while waitForDelete:
+    didDelete = True
+    print("Trigger file is present which means data is being wiped. Waiting...")
+    time.sleep(30)
+    waitForDelete = Path(triggerFile).is_file()
+
+if didDelete:
+    print("Starting fresh similarity engine run after previous data was deleted.")
 
 users = common.getUsers()
 if len(users) > 0:

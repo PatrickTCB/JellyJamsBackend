@@ -5,6 +5,7 @@ from lib import db
 
 def clearSimilarityInfo():
     for tableName in ['SongVectors','AlbumVectors','ArtistVectors','Similarity','AnalyzerStatus']:
+        print("Deleting {}".format(tableName))
         q = 'DELETE FROM {}'.format(tableName)
         db.delete(query=q, datatuple=(), tableName=tableName)
 
