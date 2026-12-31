@@ -275,10 +275,13 @@ def storeSongVector(item:dict, vector:list) -> None:
     albumID = item.get("AlbumId", "unknown")
     artistID = "unknown"
     artistIDList = []
-    for artist in item["ArtistItems"]:
+    allArtists = item.get("ArtistItems", []) + item.get("AlbumArtists", [])
+    for artist in allArtists:
         artistIDList.append(artist["Id"])
     if len(artistIDList) > 0:
         artistID = "-".join(artistIDList)
+    else:
+        print("Couldn't find any artists for {} on {} by {}".format(item["Name"], item.get("Album", ""), item.get("AlbumArtist")))
     q = "DELETE FROM {} WHERE itemID = ?".format(tableName)
     d = (item["Id"],)
     deleteBatchQuery = db.BatchQuery()

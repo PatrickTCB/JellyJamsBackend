@@ -138,6 +138,7 @@ def journeyPlaylist(user:common.UserInfo, recents:list, userBans:list, usedSourc
             # fewer than three songs means we're really low, and the song journey is basically a bust
             # I'll return 0 songs and the script will just build some alchemy out of recent listens
             playlistSongs = []
+            print("Could not build a journey for {}.".format(user.name))
         else:
             endSong = playlistSongs[-1]
             playlistSongs.remove(endSong)
